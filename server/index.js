@@ -6,6 +6,8 @@ const { MongoMemoryServer } = require('mongodb-memory-server')
 const workerRoutes  = require('./routes/workers')
 const productRoutes = require('./routes/products')
 const orderRoutes   = require('./routes/orders')
+const loanRoutes     = require('./routes/loans')
+const { seedLoans }  = require('./seed.loans')
 
 const app  = express()
 const PORT = process.env.PORT || 5000
@@ -34,6 +36,7 @@ app.use(express.json())
 app.use('/api/workers', workerRoutes)
 app.use('/api/products', productRoutes)
 app.use('/api/orders', orderRoutes)
+app.use('/api/loans', loanRoutes)
 app.get('/api/health', (_req, res) => {
   try {
     res.json({ status: 'ok', timestamp: new Date().toISOString() })
@@ -72,11 +75,13 @@ async function startServer() {
   try {
     await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 3000 })
     console.log(`MongoDB connected → ${mongoUri}`)
+    await seedLoans()
   } catch {
     console.log('Local MongoDB not found — starting MongoMemoryServer…')
     const memServer = await MongoMemoryServer.create()
     mongoUri = memServer.getUri()
     await mongoose.connect(mongoUri)
+    await seedLoans()
     console.log(`MongoMemoryServer running → ${mongoUri}`)
     console.log('⚠  Data is in-memory and will reset on server restart.')
     console.log('   Set MONGO_URI in server/.env to use a persistent database.')

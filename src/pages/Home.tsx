@@ -23,6 +23,7 @@ import {
   People,
   OpenInNew,
   ShoppingCart,
+  AccountBalance,
 } from '@mui/icons-material'
 import Bio from '../components/Bio'
 
@@ -45,6 +46,15 @@ const portfolioSamples = [
     route: '/ecommerce',
     buttonLabel: 'Open E-Commerce Platform',
   },
+  {
+    id: 'loans',
+    title: 'Loan Origination & Approval',
+    description: 'A banking-style workflow demo for creating applications, document verification, underwriting, maker-checker approvals, risk screening, disbursement, and audit history.',
+    icon: 'AccountBalance',
+    tags: ['Fintech', 'Role-Based Workflow', 'Maker-Checker', 'DTI Risk', 'Audit Trail', 'REST API'],
+    route: '/loans',
+    buttonLabel: 'Open Loan Platform',
+  },
 ]
 
 export default function Home() {
@@ -57,6 +67,7 @@ export default function Home() {
   const iconMap: { [key: string]: React.ReactNode } = {
     People: <People sx={{ fontSize: 48, color: '#1565c0' }} />,
     ShoppingCart: <ShoppingCart sx={{ fontSize: 48, color: '#1565c0' }} />,
+    AccountBalance: <AccountBalance sx={{ fontSize: 48, color: '#1565c0' }} />,
   }
 
   return (
@@ -86,6 +97,12 @@ export default function Home() {
               onClick={() => navigate('/ecommerce')}
             >
               E-Commerce
+            </Button>
+            <Button
+              sx={{ color: '#90caf9', textTransform: 'capitalize', fontWeight: 700 }}
+              onClick={() => navigate('/loans')}
+            >
+              Loans
             </Button>
           </Stack>
         </Toolbar>
@@ -211,7 +228,7 @@ export default function Home() {
           <Divider sx={{ borderColor: '#222', mb: 4 }} />
           <Grid container spacing={4}>
             {portfolioSamples.map((sample) => (
-              <Grid key={sample.id} size={{ xs: 12, md: 6 }}>
+              <Grid key={sample.id} size={{ xs: 12, md: 6, lg: 4 }}>
                 <Paper sx={{ p: 4, bgcolor: '#1a1a1a', border: '1px solid #222', borderRadius: 3, textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }}>
                   <Box sx={{ mb: 2, alignSelf: 'center' }}>
                     {iconMap[sample.icon]}

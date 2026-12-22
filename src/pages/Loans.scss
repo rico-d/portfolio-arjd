@@ -1,0 +1,148 @@
+.loans-page {
+  min-height: 100vh;
+  background: #0a0a0a;
+  color: #fff;
+
+  .loans-navbar {
+    background: #111;
+    border-bottom: 1px solid #282828;
+
+    .MuiToolbar-root {
+      min-height: 64px;
+    }
+
+    .MuiIconButton-root,
+    .MuiTypography-root {
+      color: #90caf9;
+    }
+
+    .MuiButton-root {
+      color: #ccc;
+      border-color: #333;
+      text-transform: none;
+      border-radius: 8px;
+    }
+  }
+
+  .loans-content {
+    width: 100%;
+    max-width: 1440px;
+    min-height: calc(100vh - 64px);
+    display: block;
+    padding: 32px 24px 48px;
+    margin: 0 auto;
+  }
+
+  .MuiContainer-root {
+    box-sizing: border-box;
+  }
+
+  .loans-subtitle {
+    color: #9ca3af;
+    margin-top: 6px;
+  }
+
+  .loans-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 24px 0 16px;
+
+    .MuiPaper-root {
+      min-height: 82px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 16px 18px;
+      background: #111;
+      border: 1px solid #282828;
+      color: #fff;
+    }
+
+    .MuiTypography-caption {
+      color: #8b94a3;
+      letter-spacing: 0.08em;
+    }
+
+    .risk-value {
+      color: #f6b73c;
+    }
+  }
+
+  .loans-table {
+    width: 100%;
+    background: #111;
+    border: 1px solid #282828;
+
+    .MuiTable-root {
+      min-width: 940px;
+    }
+
+    .MuiTableCell-root {
+      border-bottom-color: #282828;
+      color: #ddd;
+      white-space: normal;
+    }
+
+    .MuiTableHead-root .MuiTableCell-root {
+      color: #90caf9;
+      font-weight: 700;
+      background: #0d0d0d;
+    }
+
+    .MuiTableRow-root:hover {
+      background: #151515;
+    }
+
+    .MuiButton-root {
+      text-transform: none;
+      white-space: nowrap;
+    }
+  }
+
+  .loan-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+
+    .MuiPaper-root {
+      padding: 14px;
+    }
+  }
+
+  .loan-audit-entry {
+    padding: 12px;
+  }
+
+  @media (max-width: 900px) {
+    .loans-content {
+      padding: 20px 12px 32px;
+    }
+
+    .loans-summary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .loan-detail-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .loans-navbar {
+      .MuiToolbar-root {
+        gap: 8px;
+        padding-inline: 8px;
+      }
+
+      .MuiButton-root {
+        font-size: 12px;
+        padding-inline: 8px;
+      }
+    }
+
+    .loans-summary {
+      grid-template-columns: 1fr;
+    }
+  }
+}

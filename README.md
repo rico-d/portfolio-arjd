@@ -1,73 +1,116 @@
-# React + TypeScript + Vite
+# Rico Portfolio App
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A full-stack portfolio built with React, TypeScript, Vite, Material UI, Node.js, Express, and MongoDB. It showcases three complete application demos and a professional developer profile.
 
-Currently, two official plugins are available:
+## Portfolio Samples
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+### 1. Worker Management System
 
-## React Compiler
+A full CRUD worker-management dashboard with sorting, filtering, pagination, and real-time API-backed updates.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- React + TypeScript
+- Material UI tables and dialogs
+- Express REST API
+- MongoDB or MongoDB Memory Server
 
-## Expanding the ESLint configuration
+![Worker Management snapshot](public/screenshots/worker-management.png)
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Open locally: `/tables`
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### 2. Full-Stack E-Commerce Platform
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+A complete e-commerce demo with a product catalog, shopping cart, checkout, customer dashboard, inventory management, order administration, delivery tracking, and role-based screens.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- React + Redux Toolkit
+- Material UI
+- Stripe-ready checkout structure
+- Product, order, customer, inventory, and delivery workflows
+- Express + MongoDB REST API
+
+![E-Commerce snapshot](public/screenshots/ecommerce.png)
+
+Open locally: `/ecommerce`
+
+### 3. Loan Origination & Approval
+
+A fintech-style loan workflow demo with dark, role-based interfaces and a maker-checker approval process.
+
+- Applicant, LoanOfficer, Underwriter, Approver, and Admin demo roles
+- Application creation and submission
+- Document verification and return reasons
+- Underwriting recommendations
+- Approver and decline decisions
+- Debt-to-income risk flagging
+- Simulated disbursement
+- Append-only audit history
+- Integer minor-unit money storage and UTC timestamps
+
+![Loan Origination snapshot](public/screenshots/loans.png)
+
+Open locally: `/loans`
+
+## Technology Stack
+
+- Frontend: React 19, TypeScript, Vite, Material UI, Redux Toolkit
+- Backend: Node.js, Express
+- Database: MongoDB with local MongoDB or MongoDB Memory Server fallback
+- Styling: CSS, Sass, feature-local SCSS
+- Routing: React Router
+- Testing: Node test runner for loan workflow transitions
+
+## Getting Started
+
+### Install
+
+```bash
+npm install
+cd server
+npm install
+cd ..
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### Run locally
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run dev
 ```
+
+This starts:
+
+- React/Vite frontend at `http://localhost:5173`
+- Express API at `http://localhost:5000`
+
+### Available scripts
+
+```bash
+npm run dev          # Run frontend and backend together
+npm run dev:client   # Run Vite only
+npm run dev:server   # Run Express only
+npm run build        # Create the production build
+npm run lint         # Run ESLint
+node --test server/test/loan-transition.test.js
+```
+
+## Environment
+
+The server supports:
+
+- `MONGO_URI` or `MONGODB_URI` for a persistent MongoDB database
+- `FRONTEND_URL` for deployed frontend CORS configuration
+- `PORT` for the Express server port
+- `NODE_ENV` for environment behavior
+
+If MongoDB is unavailable, the existing server starts MongoDB Memory Server and seeds the existing demo data.
+
+## API routes
+
+- `/api/workers`
+- `/api/products`
+- `/api/orders`
+- `/api/loans`
+- `/api/loans/demo-users`
+- `/api/health`
+
+## Deployment
+
+The existing Render configuration builds the Vite frontend and serves it together with the Express API. Static Web Apps configuration preserves SPA routing for `/tables`, `/ecommerce`, and `/loans`.
