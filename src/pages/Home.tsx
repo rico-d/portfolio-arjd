@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   AppBar,
   Toolbar,
@@ -13,6 +14,8 @@ import {
   Divider,
   Stack,
   Paper,
+  Menu,
+  MenuItem,
 } from '@mui/material'
 import {
   GitHub,
@@ -24,6 +27,8 @@ import {
   OpenInNew,
   ShoppingCart,
   AccountBalance,
+  Description,
+  Menu as MenuIcon,
 } from '@mui/icons-material'
 import Bio from '../components/Bio'
 
@@ -59,6 +64,8 @@ const portfolioSamples = [
 
 export default function Home() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const [mobileMenuAnchor, setMobileMenuAnchor] = useState<HTMLElement | null>(null)
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
@@ -79,7 +86,7 @@ export default function Home() {
           <Typography variant="h6" fontWeight={700} sx={{ color: '#90caf9' }}>
             Rico.dev
           </Typography>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} sx={{ display: { xs: 'none', md: 'flex' } }}>
             {['about', 'bio', 'portfolio', 'contact'].map((section) => (
               <Button key={section} sx={{ color: '#ccc', textTransform: 'capitalize' }}
                 onClick={() => scrollTo(section)}>
@@ -104,7 +111,47 @@ export default function Home() {
             >
               Loans
             </Button>
+            <Button
+              aria-current={location.pathname === '/samples/document-intake' ? 'page' : undefined}
+              sx={{ color: '#90caf9', textTransform: 'capitalize', fontWeight: 700 }}
+              onClick={() => navigate('/samples/document-intake')}
+            >
+              Document Intake
+            </Button>
           </Stack>
+          <IconButton
+            aria-label="Open navigation menu"
+            aria-controls={mobileMenuAnchor ? 'home-navigation-menu' : undefined}
+            aria-expanded={mobileMenuAnchor ? 'true' : undefined}
+            aria-haspopup="true"
+            onClick={(event) => setMobileMenuAnchor(event.currentTarget)}
+            sx={{ display: { xs: 'inline-flex', md: 'none' }, color: '#90caf9' }}
+          >
+            <MenuIcon />
+          </IconButton>
+          <Menu
+            id="home-navigation-menu"
+            anchorEl={mobileMenuAnchor}
+            open={Boolean(mobileMenuAnchor)}
+            onClose={() => setMobileMenuAnchor(null)}
+            PaperProps={{ sx: { bgcolor: '#111', border: '1px solid #282828', color: '#fff' } }}
+          >
+            {['about', 'bio', 'portfolio', 'contact'].map((section) => (
+              <MenuItem key={section} onClick={() => { setMobileMenuAnchor(null); scrollTo(section) }}>
+                {section.charAt(0).toUpperCase() + section.slice(1)}
+              </MenuItem>
+            ))}
+            <MenuItem onClick={() => { setMobileMenuAnchor(null); navigate('/tables') }}>Tables</MenuItem>
+            <MenuItem onClick={() => { setMobileMenuAnchor(null); navigate('/ecommerce') }}>E-Commerce</MenuItem>
+            <MenuItem onClick={() => { setMobileMenuAnchor(null); navigate('/loans') }}>Loans</MenuItem>
+            <MenuItem
+              aria-current={location.pathname === '/samples/document-intake' ? 'page' : undefined}
+              selected={location.pathname === '/samples/document-intake'}
+              onClick={() => { setMobileMenuAnchor(null); navigate('/samples/document-intake') }}
+            >
+              Document Intake
+            </MenuItem>
+          </Menu>
         </Toolbar>
       </AppBar>
 
@@ -196,6 +243,7 @@ export default function Home() {
             <Grid size={{ xs: 12, md: 5, xl: 4 }}>
               <Stack spacing={2}>
                 {[
+
                   { label: 'Name', value: 'Rico' },
                   { label: 'Role', value: 'Full-Stack Developer' },
                   { label: 'Location', value: 'Pasig City, Philippines' },
@@ -267,6 +315,49 @@ export default function Home() {
                 </Paper>
               </Grid>
             ))}
+            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+              <Paper
+                role="link"
+                tabIndex={0}
+                aria-label="Open Document Intake"
+                onClick={() => navigate('/samples/document-intake')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    navigate('/samples/document-intake')
+                  }
+                }}
+                sx={{
+                  p: 4,
+                  bgcolor: '#1a1a1a',
+                  border: '1px solid #222',
+                  borderRadius: 3,
+                  textAlign: 'center',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  cursor: 'pointer',
+                  transition: 'border-color 150ms ease, transform 150ms ease',
+                  '&:hover': { borderColor: '#1565c0', transform: 'translateY(-2px)' },
+                  '&:focus-visible': { outline: '3px solid #90caf9', outlineOffset: 3 },
+                }}
+              >
+                <Box sx={{ mb: 2, alignSelf: 'center' }}>
+                  <Description sx={{ fontSize: 48, color: '#1565c0' }} />
+                </Box>
+                <Typography variant="h6" fontWeight={700} gutterBottom color="#90caf9">
+                  Document Intake
+                </Typography>
+                <Typography variant="body1" sx={{ color: '#999', mb: 3, flex: 1 }}>
+                  AI-assisted extraction and mismatch checks for loan documents, with human review.
+                </Typography>
+                <Stack direction="row" spacing={1} justifyContent="center" mb={1} flexWrap="wrap" useFlexGap>
+                  {['React', 'Node.js', 'MongoDB', 'AI'].map((tag) => (
+                    <Chip key={tag} label={tag} size="small" sx={{ bgcolor: '#0d1b2a', color: '#90caf9', border: '1px solid #1565c0' }} />
+                  ))}
+                </Stack>
+              </Paper>
+            </Grid>
           </Grid>
         </Container>
       </Box>

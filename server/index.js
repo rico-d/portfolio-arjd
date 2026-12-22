@@ -7,6 +7,7 @@ const workerRoutes  = require('./routes/workers')
 const productRoutes = require('./routes/products')
 const orderRoutes   = require('./routes/orders')
 const loanRoutes     = require('./routes/loans')
+const intakeRoutes   = require('./routes/intake')
 const { seedLoans }  = require('./seed.loans')
 
 const app  = express()
@@ -17,6 +18,7 @@ const path = require('path')
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
+  'http://localhost:5175',
   process.env.FRONTEND_URL, // Azure deployed frontend URL
 ].filter(Boolean)
 
@@ -37,6 +39,7 @@ app.use('/api/workers', workerRoutes)
 app.use('/api/products', productRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/loans', loanRoutes)
+app.use('/api/intake', intakeRoutes)
 app.get('/api/health', (_req, res) => {
   try {
     res.json({ status: 'ok', timestamp: new Date().toISOString() })

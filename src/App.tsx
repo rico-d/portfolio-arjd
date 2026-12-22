@@ -4,6 +4,7 @@ import ECommerce from './pages/ECommerce'
 import './App.css'
 import Tables from './pages/Tables'
 import Loans from './pages/Loans'
+import DocumentIntake from './pages/DocumentIntake'
 
 function App() {
   return (
@@ -13,6 +14,7 @@ function App() {
         <Route path="/tables" element={<Tables />} />
         <Route path="/ecommerce" element={<ECommerce />} />
         <Route path="/loans" element={<Loans />} />
+        <Route path="/samples/document-intake" element={<DocumentIntake />} />
       </Routes>
     </BrowserRouter>
   )

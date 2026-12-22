@@ -1,6 +1,6 @@
 # Rico Portfolio App
 
-A full-stack portfolio built with React, TypeScript, Vite, Material UI, Node.js, Express, and MongoDB. It showcases three complete application demos and a professional developer profile.
+A full-stack portfolio built with React, TypeScript, Vite, Material UI, Node.js, Express, and MongoDB. It showcases four complete application demos and a professional developer profile.
 
 ## Portfolio Samples
 
@@ -49,6 +49,32 @@ A fintech-style loan workflow demo with dark, role-based interfaces and a maker-
 
 Open locally: `/loans`
 
+### 4. AI Loan Review — Document Intake
+
+A human-supervised document intake demo for reviewing fictional loan application documents.
+
+- Fictional application form for income, debt, requested amount, and term
+- Modal document library for selecting a test PDF
+- PDF preview action for reviewing document contents before analysis
+- In-memory multipart upload processing
+- PDF, PNG, and JPEG file-type signature validation
+- Mock document extraction with clean, income-mismatch, and name-mismatch samples
+- Extracted fields, source evidence, confidence levels, and audit trail
+- MongoDB draft and confirmed intake cases with a 24-hour TTL
+- Responsive Material UI interface for desktop and mobile
+
+![Document Intake with a selected document](public/screenshots/document-intake-selected.png)
+
+Open locally: `/samples/document-intake`
+
+Test PDF files are stored in `public/document-intake-test-data/`:
+
+- `clean.pdf`
+- `income-mismatch.pdf`
+- `name-mismatch.pdf`
+
+Select any test PDF from the Document Intake modal. The selected file is sent to the server as an in-memory multipart upload; it is not stored on disk or in MongoDB.
+
 ## Technology Stack
 
 - Frontend: React 19, TypeScript, Vite, Material UI, Redux Toolkit
@@ -56,7 +82,7 @@ Open locally: `/loans`
 - Database: MongoDB with local MongoDB or MongoDB Memory Server fallback
 - Styling: CSS, Sass, feature-local SCSS
 - Routing: React Router
-- Testing: Node test runner for loan workflow transitions
+- Testing: Node test runner for loan workflow transitions and Document Intake mock extraction
 
 ## Getting Started
 
@@ -88,7 +114,7 @@ npm run dev:client   # Run Vite only
 npm run dev:server   # Run Express only
 npm run build        # Create the production build
 npm run lint         # Run ESLint
-node --test server/test/loan-transition.test.js
+node --test server/test/*.test.js
 ```
 
 ## Environment
@@ -110,7 +136,10 @@ If MongoDB is unavailable, the existing server starts MongoDB Memory Server and 
 - `/api/loans`
 - `/api/loans/demo-users`
 - `/api/health`
+- `/api/intake/samples`
+- `/api/intake/analyze`
+- `/api/intake/cases/:id`
 
 ## Deployment
 
-The existing Render configuration builds the Vite frontend and serves it together with the Express API. Static Web Apps configuration preserves SPA routing for `/tables`, `/ecommerce`, and `/loans`.
+The existing Render configuration builds the Vite frontend and serves it together with the Express API. Static Web Apps configuration preserves SPA routing for `/tables`, `/ecommerce`, `/loans`, and `/samples/document-intake`.
