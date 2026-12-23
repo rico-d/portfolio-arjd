@@ -3,11 +3,31 @@ import { API } from '../types'
 
 // ── API Helpers ──────────────────────────────────────────────────────────────
 
-const API_URL = import.meta.env.VITE_API_URL;
+// Build API URL intelligently handling both local and deployed environments
+// Supports base URLs like:
+//   - https://portfolio-arjd.onrender.com/api (base includes /api)
+//   - http://localhost:5000 (base without /api)
+// Endpoints can be passed as: /workers, /api/workers, workers
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
+function buildUrl(endpoint: string): string {
+  if (!API_BASE) return `${API}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
+  
+  // Normalize endpoint
+  let normalized = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
+  
+  // If base already ends with /api and endpoint starts with /api, remove the /api from endpoint to avoid duplication
+  if (API_BASE.endsWith('/api') && normalized.startsWith('/api')) {
+    normalized = normalized.slice(4) // Remove /api prefix from endpoint
+  }
+  
+  return `${API_BASE}${normalized}`
+}
 
 export async function apiFetch<T>(endpoint: string): Promise<T> {
   try {
-    const res = await fetch(`${API_URL || API}${endpoint}`)
+    const res = await fetch(buildUrl(endpoint))
+
     
     if (res.status === 500 || res.status === 502 || res.status === 503) {
       console.error(`API server error (${res.status}) at ${endpoint}`)
@@ -29,7 +49,7 @@ export async function apiFetch<T>(endpoint: string): Promise<T> {
 
 export async function apiPost<T>(endpoint: string, body: unknown): Promise<T> {
   try {
-    const res = await fetch(`${API_URL || API}${endpoint}`, {
+    const res = await fetch(buildUrl(endpoint), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -54,7 +74,7 @@ export async function apiPost<T>(endpoint: string, body: unknown): Promise<T> {
 
 export async function apiPut<T>(endpoint: string, body: unknown): Promise<T> {
   try {
-    const res = await fetch(`${API_URL || API}${endpoint}`, {
+    const res = await fetch(buildUrl(endpoint), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -75,7 +95,7 @@ export async function apiPut<T>(endpoint: string, body: unknown): Promise<T> {
 
 export async function apiDelete(endpoint: string): Promise<void> {
   try {
-    const res = await fetch(`${API_URL || API}${endpoint}`, { method: 'DELETE' })
+    const res = await fetch(buildUrl(endpoint), { method: 'DELETE' })
     
     if (res.status === 500 || res.status === 502 || res.status === 503) {
       console.error(`API server error (${res.status}) at ${endpoint}`)

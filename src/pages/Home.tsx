@@ -112,9 +112,9 @@ export default function Home() {
               Loans
             </Button>
             <Button
-              aria-current={location.pathname === '/samples/document-intake' ? 'page' : undefined}
+              aria-current={location.pathname === '/document-intake' ? 'page' : undefined}
               sx={{ color: '#90caf9', textTransform: 'capitalize', fontWeight: 700 }}
-              onClick={() => navigate('/samples/document-intake')}
+              onClick={() => navigate('/document-intake')}
             >
               Document Intake
             </Button>
@@ -145,9 +145,9 @@ export default function Home() {
             <MenuItem onClick={() => { setMobileMenuAnchor(null); navigate('/ecommerce') }}>E-Commerce</MenuItem>
             <MenuItem onClick={() => { setMobileMenuAnchor(null); navigate('/loans') }}>Loans</MenuItem>
             <MenuItem
-              aria-current={location.pathname === '/samples/document-intake' ? 'page' : undefined}
-              selected={location.pathname === '/samples/document-intake'}
-              onClick={() => { setMobileMenuAnchor(null); navigate('/samples/document-intake') }}
+              aria-current={location.pathname === '/document-intake' ? 'page' : undefined}
+              selected={location.pathname === '/document-intake'}
+              onClick={() => { setMobileMenuAnchor(null); navigate('/document-intake') }}
             >
               Document Intake
             </MenuItem>
@@ -320,11 +320,11 @@ export default function Home() {
                 role="link"
                 tabIndex={0}
                 aria-label="Open Document Intake"
-                onClick={() => navigate('/samples/document-intake')}
+                onClick={() => navigate('/document-intake')}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault()
-                    navigate('/samples/document-intake')
+                    navigate('/document-intake')
                   }
                 }}
                 sx={{

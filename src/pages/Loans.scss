@@ -33,6 +33,16 @@
     margin: 0 auto;
   }
 
+  .loans-refresh {
+    color: #90caf9;
+    border: 1px solid #4a5568;
+
+    &:hover {
+      color: #fff;
+      background: #26384f;
+    }
+  }
+
   .MuiContainer-root {
     box-sizing: border-box;
   }
@@ -69,6 +79,67 @@
     }
   }
 
+  .loans-dashboard {
+    margin: 24px 0 16px;
+
+    .MuiStack-root > .MuiPaper-root,
+    .MuiStack-root > .loan-dashboard-card {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    .MuiStack-root > .loan-dashboard-card {
+      width: auto;
+    }
+
+    .MuiPaper-root,
+    .loan-dashboard-card {
+      box-sizing: border-box;
+      min-width: 0;
+      min-height: 82px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 16px 18px;
+      background: #111;
+      border: 1px solid #282828;
+      color: #fff;
+      text-align: left;
+      border-radius: 4px;
+    }
+
+    .loan-dashboard-card {
+      width: 100%;
+      cursor: pointer;
+
+      &:hover,
+      &.selected {
+        border-color: #90caf9;
+        background: #26384f;
+      }
+    }
+
+    .MuiTypography-caption {
+      display: block;
+      color: #8b94a3;
+      letter-spacing: 0.08em;
+    }
+
+    .MuiTypography-h5 {
+      width: 100%;
+      margin-top: 4px;
+      line-height: 1.2;
+      text-align: left;
+    }
+  }
+
+  .loans-status-cards {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+  }
+
   .loans-table {
     width: 100%;
     background: #111;
@@ -98,6 +169,11 @@
       text-transform: none;
       white-space: nowrap;
     }
+
+    .loan-status-chip.MuiChip-colorDefault {
+      color: #111;
+      background: #d7dde6;
+    }
   }
 
   .loan-detail-grid {
@@ -114,6 +190,27 @@
     padding: 12px;
   }
 
+  .loan-info-request,
+  .loan-document-item,
+  .loan-completeness,
+  .loan-internal-notes,
+  .loan-risk-panel,
+  .loan-underwriting,
+  .loan-approval-panel,
+  .loan-approval-conditions {
+    padding: 14px;
+  }
+
+  .loan-risk-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+
+    .MuiTypography-caption {
+      color: #8b94a3;
+    }
+  }
+
   @media (max-width: 900px) {
     .loans-content {
       padding: 20px 12px 32px;
@@ -123,7 +220,15 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .loans-status-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
     .loan-detail-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .loan-risk-grid {
       grid-template-columns: 1fr;
     }
   }
@@ -142,6 +247,10 @@
     }
 
     .loans-summary {
+      grid-template-columns: 1fr;
+    }
+
+    .loans-status-cards {
       grid-template-columns: 1fr;
     }
   }

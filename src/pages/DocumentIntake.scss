@@ -22,6 +22,29 @@
       border-color: #333;
       text-transform: none;
     }
+
+    .role-selector {
+      margin-left: auto;
+      min-width: 230px;
+
+      .MuiInputBase-root,
+      .MuiOutlinedInput-notchedOutline {
+        color: #f5f7fa;
+      }
+
+      .MuiOutlinedInput-notchedOutline {
+        border-color: #596272;
+      }
+
+      .MuiInputLabel-root,
+      .MuiSelect-icon {
+        color: #c1c8d1;
+      }
+
+      .MuiSelect-select {
+        color: #ffffff;
+      }
+    }
   }
 
   .document-intake-content {
@@ -122,16 +145,131 @@
     margin-top: 16px;
   }
 
-  .extracted-field {
-    padding: 14px;
+  .analysis-result {
+    margin-top: 16px;
+  }
+
+  .report-actions {
+    margin-top: 4px;
+
+    .MuiButton-root {
+      text-transform: none;
+    }
+  }
+
+  .summary-card {
+    padding: 16px;
     background: #171717;
     border: 1px solid #303030;
+    color: #f5f7fa;
+
+    .MuiTypography-root {
+      color: #c1c8d1;
+    }
+
+    strong {
+      color: #ffffff;
+    }
+  }
+
+  .summary-status {
+    font-weight: 700;
+  }
+
+  .comparison-table {
+    border: 1px solid #303030;
+    border-radius: 8px;
+    overflow: hidden;
+
+    .MuiTableCell-root {
+      color: #f5f7fa;
+      border-color: #303030;
+    }
+
+    .MuiTableHead-root .MuiTableCell-root {
+      color: #90caf9;
+      background: #171717;
+      font-weight: 700;
+    }
+
+    .MuiTableBody-root .MuiTableRow-root:hover {
+      background: #171717;
+    }
+  }
+
+  .extracted-field {
+    background: #171717;
+    border: 1px solid #303030;
+    color: #f5f7fa;
+
+    &::before {
+      display: none;
+    }
+
+    .MuiAccordionSummary-root {
+      min-height: 64px;
+      padding: 8px 14px;
+    }
+
+    .MuiAccordionDetails-root {
+      padding: 0 14px 14px;
+    }
+
+    .MuiChip-root {
+      color: #c1c8d1;
+      border-color: #596272;
+    }
+  }
+
+  .field-selected {
+    border-color: #90caf9;
+    box-shadow: 0 0 0 1px #90caf9;
+  }
+
+  .extracted-and-source-layout {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.9fr) minmax(320px, 1.1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .source-viewer-panel {
+    min-height: 520px;
+    padding: 16px;
+    background: #171717;
+    border: 1px solid #303030;
+    color: #f5f7fa;
+  }
+
+  .source-viewer-evidence {
+    color: #c1c8d1;
+    margin: 8px 0 12px;
+  }
+
+  .source-viewer-empty {
+    min-height: 460px;
+    display: grid;
+    place-items: center;
+    color: #c1c8d1;
+    text-align: center;
+  }
+
+  .source-pdf-frame {
+    display: block;
+    width: 100%;
+    height: 460px;
+    border: 1px solid #303030;
+    background: #ffffff;
+  }
+
+  .package-summary {
+    margin-top: 12px;
   }
 
   .field-name {
     color: #90caf9;
     font-size: 0.75rem;
-    text-transform: uppercase;
+    font-weight: 700;
   }
 
   .field-value {
@@ -150,6 +288,184 @@
     color: #abb7c4;
     font-size: 0.78rem;
     margin-top: 4px;
+  }
+
+  .disabled-reason {
+    color: #c1c8d1;
+    font-size: 0.78rem;
+  }
+
+  .document-list-panel {
+    margin-top: 16px;
+    padding: 24px;
+    background: #111;
+    border: 1px solid #282828;
+    border-radius: 12px;
+    color: #f5f7fa;
+
+    h2,
+    h5 {
+      color: #ffffff;
+    }
+  }
+
+  .workflow-case-panel,
+  .admin-panel {
+    margin-top: 16px;
+    padding: 24px;
+    background: #111;
+    border: 1px solid #282828;
+    border-radius: 12px;
+    color: #f5f7fa;
+
+    h2,
+    h5,
+    h6 {
+      color: #ffffff;
+    }
+  }
+
+  .workflow-panel {
+    padding: 16px;
+    background: #171717;
+    border: 1px solid #303030;
+    color: #f5f7fa;
+
+    .MuiTextField-root {
+      margin-top: 8px;
+    }
+
+    .MuiCheckbox-root {
+      color: #c1c8d1;
+    }
+
+    .MuiCheckbox-root.Mui-checked {
+      color: #90caf9;
+    }
+  }
+
+  .workflow-status {
+    color: #90caf9;
+    margin: 4px 0 12px;
+  }
+
+  .workflow-panel,
+  .admin-panel {
+    .MuiButton-outlined {
+      color: #90caf9;
+      border-color: #596272;
+    }
+
+    .MuiButton-outlined.Mui-disabled {
+      color: #aeb8c4;
+      border-color: #596272;
+    }
+
+    .MuiButton-contained.Mui-disabled {
+      color: #aeb8c4;
+      background: #333b45;
+    }
+
+    .MuiInputBase-root,
+    .MuiSelect-icon {
+      color: #f5f7fa;
+    }
+
+    .MuiInputLabel-root {
+      color: #c1c8d1;
+    }
+
+    .MuiInputLabel-root.Mui-focused {
+      color: #90caf9;
+    }
+
+    .MuiOutlinedInput-notchedOutline {
+      border-color: #596272;
+    }
+
+    .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline,
+    .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+      border-color: #90caf9;
+    }
+  }
+
+  .admin-settings,
+  .admin-samples {
+    padding: 16px 0;
+    border-bottom: 1px solid #303030;
+
+    .MuiTextField-root {
+      max-width: 360px;
+    }
+  }
+
+  .admin-audit {
+    padding-top: 16px;
+  }
+
+  .document-filter {
+    min-width: 180px;
+
+    .MuiInputBase-root,
+    .MuiOutlinedInput-notchedOutline {
+      color: #f5f7fa;
+    }
+
+    .MuiOutlinedInput-notchedOutline {
+      border-color: #596272;
+    }
+
+    .MuiInputLabel-root,
+    .MuiSelect-icon {
+      color: #c1c8d1;
+    }
+
+    .MuiSelect-select {
+      color: #ffffff;
+    }
+  }
+
+  .document-list-loading,
+  .empty-document-list {
+    min-height: 96px;
+    color: #c1c8d1;
+  }
+
+  .document-list-loading {
+    padding-top: 24px;
+  }
+
+  .empty-document-list {
+    display: grid;
+    place-items: center;
+    text-align: center;
+  }
+
+  .document-list-table {
+    margin-top: 16px;
+    border: 1px solid #303030;
+    border-radius: 8px;
+    overflow: hidden;
+
+    .MuiTableCell-root {
+      color: #f5f7fa;
+      border-color: #303030;
+    }
+
+    .MuiTableHead-root .MuiTableCell-root {
+      color: #90caf9;
+      background: #171717;
+      font-weight: 700;
+    }
+
+    .MuiTableBody-root .MuiTableRow-root:hover {
+      background: #171717;
+    }
+
+    .MuiButton-root {
+      color: #90caf9;
+      text-transform: none;
+    }
   }
 
   .empty-result {
@@ -171,6 +487,43 @@
     align-items: center;
     gap: 12px;
     min-height: 48px;
+  }
+
+  .package-drop-zone {
+    display: grid;
+    place-items: center;
+    gap: 6px;
+    min-height: 132px;
+    padding: 16px;
+    border: 1px dashed #596272;
+    border-radius: 8px;
+    color: #c1c8d1;
+    text-align: center;
+    transition: border-color 150ms ease, background 150ms ease;
+
+    &.drag-active {
+      border-color: #90caf9;
+      background: #171717;
+    }
+
+    .MuiButton-root {
+      color: #90caf9;
+      border-color: #596272;
+      text-transform: none;
+    }
+  }
+
+  .package-file-list {
+    padding: 12px;
+    background: #171717;
+    border: 1px solid #303030;
+    border-radius: 8px;
+  }
+
+  .package-file-name {
+    flex: 1;
+    color: #f5f7fa;
+    overflow-wrap: anywhere;
   }
 
   .upload-button {
@@ -246,11 +599,33 @@
     .intake-panel {
       min-height: auto;
     }
+
+    .extracted-and-source-layout {
+      grid-template-columns: 1fr;
+    }
   }
 
   @media (max-width: 520px) {
     .document-intake-content {
       padding: 16px 12px 32px;
+    }
+
+    .document-list-panel {
+      padding: 18px 14px;
+    }
+
+    .workflow-case-panel,
+    .admin-panel {
+      padding: 18px 14px;
+    }
+
+    .role-selector {
+      min-width: 0;
+      max-width: 180px;
+    }
+
+    .document-list-table {
+      overflow-x: auto;
     }
 
     .intake-panel {
@@ -263,6 +638,11 @@
 
     .document-upload {
       align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .package-file-list .MuiStack-root {
+      align-items: stretch;
       flex-direction: column;
     }
 

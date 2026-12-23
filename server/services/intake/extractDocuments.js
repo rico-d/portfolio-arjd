@@ -9,21 +9,32 @@ const sampleSets = Object.freeze([
   { id: 'name-mismatch', name: 'Name mismatch sample', description: 'A fictional document package with a different employee name.', fixtureUrl: '/document-intake-test-data/name-mismatch.pdf' },
 ])
 
-function field(value, confidence, sourceDoc, evidence) {
-  return { value, originalValue: value, confidence, sourceDoc, evidence }
+function field(value, confidence, sourceDoc, evidence, sourceFileName = '', sourcePage = 1) {
+  return {
+    value,
+    originalValue: value,
+    confidence,
+    sourceDoc,
+    evidence,
+    sourceFileName,
+    sourcePage,
+    sourceSearchText: evidence,
+  }
 }
 
 function inferSampleId(originalName = '') {
   const name = originalName.toLowerCase()
+  if (name.includes('intake-report')) throw new Error('Reports cannot be used as analysis input')
   if (name.includes('income-mismatch')) return 'income-mismatch'
   if (name.includes('name-mismatch')) return 'name-mismatch'
   return 'clean'
 }
 
-function buildMockExtraction(application, sampleId) {
+function buildMockExtraction(application, sampleId, sourceFileName = '', sourceDocOverride = '') {
   const periodStart = new Date()
   periodStart.setDate(1)
   periodStart.setHours(0, 0, 0, 0)
+  periodStart.setMonth(periodStart.getMonth() - 1)
   const periodEnd = new Date(periodStart)
   periodEnd.setMonth(periodEnd.getMonth() + 1)
   periodEnd.setDate(0)
@@ -42,24 +53,28 @@ function buildMockExtraction(application, sampleId) {
     ? Math.round(application.declaredMonthlyIncome * 0.75)
     : application.declaredMonthlyIncome
 
+  const sourceDoc = (fieldName) => sourceDocOverride || (['accountHolderName', 'statementPeriod', 'salaryDeposits', 'recurringDebtPayments'].includes(fieldName)
+    ? 'bank_statement'
+    : 'payslip')
+
   return {
-    employeeName: field(name, 0.98, 'payslip', 'Employee: ' + name),
-    employer: field(application.employer, 0.97, 'payslip', 'Employer: ' + application.employer),
-    payPeriod: field(period, 0.99, 'payslip', 'Pay period: ' + period),
-    grossPay: field(grossPay, 0.96, 'payslip', 'Gross pay: ' + grossPay),
-    netPay: field(Math.round(grossPay * 0.78), 0.95, 'payslip', 'Net pay: ' + Math.round(grossPay * 0.78)),
-    payFrequency: field('monthly', 0.94, 'payslip', 'Frequency: Monthly'),
-    accountHolderName: field(name, 0.93, 'bank_statement', 'Account holder: ' + name),
-    statementPeriod: field(statementPeriod, 0.99, 'bank_statement', 'Statement period: ' + statementPeriod),
-    salaryDeposits: field(Math.round(grossPay * 0.78), 0.92, 'bank_statement', 'Average salary deposits'),
-    recurringDebtPayments: field(application.declaredMonthlyDebtPayments, 0.91, 'bank_statement', 'Detected recurring payments'),
+    employeeName: field(name, 0.98, sourceDoc('employeeName'), 'Employee: ' + name, sourceFileName),
+    employer: field(application.employer, 0.97, sourceDoc('employer'), 'Employer: ' + application.employer, sourceFileName),
+    payPeriod: field(period, 0.99, sourceDoc('payPeriod'), 'Pay period: ' + period, sourceFileName),
+    grossPay: field(grossPay, 0.96, sourceDoc('grossPay'), 'Gross pay: ' + grossPay, sourceFileName),
+    netPay: field(Math.round(grossPay * 0.78), 0.95, sourceDoc('netPay'), 'Net pay: ' + Math.round(grossPay * 0.78), sourceFileName),
+    payFrequency: field('monthly', 0.94, sourceDoc('payFrequency'), 'Frequency: Monthly', sourceFileName),
+    accountHolderName: field(name, 0.93, sourceDoc('accountHolderName'), 'Account holder: ' + name, sourceFileName),
+    statementPeriod: field(statementPeriod, 0.99, sourceDoc('statementPeriod'), 'Statement period: ' + statementPeriod, sourceFileName),
+    salaryDeposits: field(Math.round(grossPay * 0.78), 0.92, sourceDoc('salaryDeposits'), 'Average salary deposits', sourceFileName),
+    recurringDebtPayments: field(application.declaredMonthlyDebtPayments, 0.91, sourceDoc('recurringDebtPayments'), 'Detected recurring payments', sourceFileName),
   }
 }
 
-async function extractDocuments({ application, sampleId }) {
+async function extractDocuments({ application, sampleId, sourceFileName = '', sourceDoc = '' }) {
   if (!application || typeof application !== 'object') throw new Error('Application data is required')
   if (!sampleSets.some((item) => item.id === sampleId)) throw new Error('Unknown sample set')
-  return buildMockExtraction(application, sampleId)
+  return buildMockExtraction(application, sampleId, sourceFileName, sourceDoc)
 }
 
 module.exports = { extractDocuments, sampleSets, inferSampleId, today, buildMockExtraction }

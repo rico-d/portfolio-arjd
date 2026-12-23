@@ -14,7 +14,7 @@ function App() {
         <Route path="/tables" element={<Tables />} />
         <Route path="/ecommerce" element={<ECommerce />} />
         <Route path="/loans" element={<Loans />} />
-        <Route path="/samples/document-intake" element={<DocumentIntake />} />
+        <Route path="/document-intake" element={<DocumentIntake />} />
       </Routes>
     </BrowserRouter>
   )

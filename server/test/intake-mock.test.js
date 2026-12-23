@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { extractDocuments, sampleSets } = require('../services/intake/extractDocuments')
+const { extractDocuments, sampleSets, inferSampleId } = require('../services/intake/extractDocuments')
 
 const application = {
   fullName: 'Avery Applicant',
@@ -36,5 +36,12 @@ test('unknown mock sample is rejected', async () => {
   await assert.rejects(
     extractDocuments({ application, sampleId: 'unknown' }),
     /Unknown sample set/,
+  )
+})
+
+test('report PDFs cannot be selected as analysis input', () => {
+  assert.throws(
+    () => inferSampleId('intake-report-case-123-v2.pdf'),
+    /Reports cannot be used as analysis input/,
   )
 })
