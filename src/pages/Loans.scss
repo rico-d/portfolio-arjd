@@ -1,11 +1,12 @@
 .loans-page {
   min-height: 100vh;
-  background: #0a0a0a;
-  color: #fff;
+  background: #f3f7fc;
+  color: #1e293b;
 
   .loans-navbar {
-    background: #111;
-    border-bottom: 1px solid #282828;
+    background: rgba(255, 255, 255, 0.96);
+    border-bottom: 1px solid #e2e8f0;
+    backdrop-filter: blur(12px);
 
     .MuiToolbar-root {
       min-height: 64px;
@@ -13,33 +14,34 @@
 
     .MuiIconButton-root,
     .MuiTypography-root {
-      color: #90caf9;
+      color: #173b60;
     }
 
     .MuiButton-root {
-      color: #ccc;
-      border-color: #333;
+      color: #24527d;
+      border-color: #cbd5e1;
       text-transform: none;
-      border-radius: 8px;
+      border-radius: 10px;
     }
   }
 
   .loans-content {
     width: 100%;
-    max-width: 1440px;
+    max-width: 1380px;
     min-height: calc(100vh - 64px);
     display: block;
-    padding: 32px 24px 48px;
+    padding: 28px 24px 56px;
     margin: 0 auto;
   }
 
   .loans-refresh {
-    color: #90caf9;
-    border: 1px solid #4a5568;
+    color: #1769aa;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
 
     &:hover {
-      color: #fff;
-      background: #26384f;
+      color: #0e4e86;
+      background: #eaf3fc;
     }
   }
 
@@ -48,8 +50,185 @@
   }
 
   .loans-subtitle {
-    color: #9ca3af;
+    color: #64748b;
     margin-top: 6px;
+  }
+
+  .loans-hero {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 0.9fr);
+    align-items: center;
+    gap: 28px;
+    min-height: 330px;
+    margin: 8px 0 28px;
+    padding: 36px 44px;
+    overflow: hidden;
+    border-radius: 22px;
+    background: linear-gradient(115deg, #075cb2 0%, #126fc0 60%, #0b5aa3 100%);
+    color: #fff;
+    box-shadow: 0 18px 38px rgba(21, 76, 127, 0.18);
+  }
+
+  .loans-hero-copy {
+    position: relative;
+    z-index: 1;
+    max-width: 590px;
+
+    .MuiTypography-overline {
+      color: #8ff2e4;
+      font-weight: 750;
+      letter-spacing: 0.12em;
+    }
+
+    .MuiTypography-h3 {
+      margin: 8px 0 14px;
+      color: #fff;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      font-weight: 800;
+      line-height: 1.08;
+    }
+
+    .MuiTypography-body1 {
+      max-width: 510px;
+      color: rgba(255, 255, 255, 0.88);
+      line-height: 1.7;
+    }
+  }
+
+  .loans-hero-visual {
+    position: relative;
+    min-height: 255px;
+  }
+
+  .loans-hero-image {
+    position: absolute;
+    display: block;
+    object-fit: cover;
+    border: 5px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 16px 35px rgba(7, 37, 68, 0.22);
+  }
+
+  .loans-hero-image-primary {
+    top: 0;
+    right: 0;
+    width: 76%;
+    height: 220px;
+    border-radius: 18px 56px 18px 18px;
+  }
+
+  .loans-hero-image-secondary {
+    bottom: 0;
+    left: 0;
+    width: 45%;
+    height: 132px;
+    border-radius: 18px;
+  }
+
+  .loans-hero-card {
+    position: absolute;
+    right: 0;
+    bottom: 6px;
+    z-index: 1;
+    width: min(250px, 58%);
+    padding: 14px 16px;
+    border: 1px solid #e4edf6;
+    border-radius: 14px;
+    box-shadow: 0 12px 28px rgba(20, 49, 77, 0.14);
+
+    .MuiTypography-caption {
+      color: #16808c;
+      font-weight: 750;
+      letter-spacing: 0.08em;
+    }
+
+    .MuiTypography-h6 {
+      margin: 3px 0;
+      color: #173b60;
+      font-size: 1rem;
+    }
+
+    .MuiTypography-body2 {
+      color: #64748b;
+      font-size: 0.8rem;
+    }
+  }
+
+  .MuiTypography-root {
+    color: inherit;
+  }
+
+  .MuiPaper-root {
+    background-color: #fff;
+    color: #1e293b;
+  }
+
+  .MuiInputBase-root {
+    color: #1e293b;
+  }
+
+  .MuiInputLabel-root {
+    color: #64748b;
+
+    &.Mui-focused {
+      color: #1769aa;
+    }
+  }
+
+  .MuiOutlinedInput-notchedOutline {
+    border-color: #cbd5e1;
+  }
+
+  .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+    border-color: #94a3b8;
+  }
+
+  .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+    border-color: #1769aa;
+  }
+
+  .MuiSvgIcon-root {
+    color: #53718f;
+  }
+
+  .MuiButton-root {
+    text-transform: none;
+    border-radius: 10px;
+
+    &.MuiButton-contained {
+      background: #1267b1;
+
+      &:hover {
+        background: #0e5596;
+      }
+    }
+  }
+
+  .loans-currency-control {
+    min-width: 132px;
+
+    .MuiInputBase-root {
+      min-height: 50px;
+      background: #fff;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 750;
+      box-shadow: 0 3px 12px rgba(27, 67, 107, 0.08);
+    }
+
+    .MuiInputLabel-root {
+      color: #456581;
+    }
+  }
+
+  .loans-role-control {
+    min-width: 210px;
+
+    .MuiInputBase-root {
+      min-height: 46px;
+      background: #fff;
+      border-radius: 10px;
+    }
   }
 
   .loans-summary {
@@ -64,18 +243,20 @@
       flex-direction: column;
       justify-content: center;
       padding: 16px 18px;
-      background: #111;
-      border: 1px solid #282828;
-      color: #fff;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      color: #1e293b;
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(30, 64, 100, 0.05);
     }
 
     .MuiTypography-caption {
-      color: #8b94a3;
+      color: #64748b;
       letter-spacing: 0.08em;
     }
 
     .risk-value {
-      color: #f6b73c;
+      color: #c77b0a;
     }
   }
 
@@ -102,11 +283,12 @@
       align-items: flex-start;
       justify-content: center;
       padding: 16px 18px;
-      background: #111;
-      border: 1px solid #282828;
-      color: #fff;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      color: #1e293b;
       text-align: left;
-      border-radius: 4px;
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(30, 64, 100, 0.05);
     }
 
     .loan-dashboard-card {
@@ -115,14 +297,14 @@
 
       &:hover,
       &.selected {
-        border-color: #90caf9;
-        background: #26384f;
+        border-color: #72a9db;
+        background: #eff7ff;
       }
     }
 
     .MuiTypography-caption {
       display: block;
-      color: #8b94a3;
+      color: #64748b;
       letter-spacing: 0.08em;
     }
 
@@ -134,6 +316,55 @@
     }
   }
 
+  .loan-funding-panel {
+    margin-top: 16px;
+    padding: 18px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    color: #1e293b;
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(30, 64, 100, 0.05);
+  }
+
+  .loan-funding-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+
+    > div {
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 10px;
+    }
+
+    .MuiTypography-caption {
+      color: #64748b;
+      letter-spacing: 0.04em;
+    }
+  }
+
+  .loan-funding-table {
+    background: #fff;
+
+    .MuiTable-root {
+      min-width: 640px;
+    }
+
+    .MuiTableCell-root {
+      color: #334155;
+      border-bottom-color: #e2e8f0;
+    }
+
+    .MuiTableHead-root .MuiTableCell-root {
+      color: #24527d;
+      font-weight: 700;
+      background: #f1f6fb;
+    }
+  }
+
   .loans-status-cards {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -142,27 +373,29 @@
 
   .loans-table {
     width: 100%;
-    background: #111;
-    border: 1px solid #282828;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(30, 64, 100, 0.05);
 
     .MuiTable-root {
       min-width: 940px;
     }
 
     .MuiTableCell-root {
-      border-bottom-color: #282828;
-      color: #ddd;
+      border-bottom-color: #e7edf4;
+      color: #334155;
       white-space: normal;
     }
 
     .MuiTableHead-root .MuiTableCell-root {
-      color: #90caf9;
+      color: #24527d;
       font-weight: 700;
-      background: #0d0d0d;
+      background: #f1f6fb;
     }
 
     .MuiTableRow-root:hover {
-      background: #151515;
+      background: #f8fbfe;
     }
 
     .MuiButton-root {
@@ -171,8 +404,20 @@
     }
 
     .loan-status-chip.MuiChip-colorDefault {
-      color: #111;
+      color: #334155;
       background: #d7dde6;
+    }
+  }
+
+  .loan-status-groups {
+    width: 100%;
+  }
+
+  .loan-status-group {
+    min-width: 0;
+
+    > .MuiStack-root > .MuiTypography-root {
+      color: #24527d;
     }
   }
 
@@ -193,6 +438,7 @@
   .loan-info-request,
   .loan-document-item,
   .loan-completeness,
+  .loan-financial-input,
   .loan-internal-notes,
   .loan-risk-panel,
   .loan-underwriting,
@@ -201,13 +447,55 @@
     padding: 14px;
   }
 
+  .loan-slider-field,
+  .loan-payment-estimate {
+    padding: 18px 20px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+
+    .MuiTypography-caption {
+      color: #64748b;
+      letter-spacing: 0.06em;
+    }
+  }
+
+  .loan-slider-field {
+    .MuiSlider-root {
+      color: #1769aa;
+    }
+
+    .MuiSlider-mark {
+      background-color: #8aa7c1;
+    }
+
+    .MuiSlider-markActive {
+      opacity: 1;
+      background-color: currentColor;
+    }
+  }
+
+  .loan-payment-estimate {
+    padding: 22px 24px;
+    background: linear-gradient(120deg, #eff7ff, #f3fbfb);
+    border-color: #cfe1f2;
+    border-left: 5px solid #1594a2;
+
+    .MuiTypography-h5 {
+      margin: 5px 0;
+      color: #123d65;
+      font-size: 1.8rem;
+      font-weight: 750;
+    }
+  }
+
   .loan-risk-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
 
     .MuiTypography-caption {
-      color: #8b94a3;
+      color: #64748b;
     }
   }
 
@@ -220,8 +508,22 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .loans-hero {
+      grid-template-columns: 1fr;
+      gap: 12px;
+      padding: 28px;
+    }
+
+    .loans-hero-visual {
+      min-height: 220px;
+    }
+
     .loans-status-cards {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .loan-funding-summary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .loan-detail-grid {
@@ -250,8 +552,148 @@
       grid-template-columns: 1fr;
     }
 
+    .loans-hero {
+      min-height: 0;
+      padding: 24px 20px;
+      border-radius: 16px;
+    }
+
+    .loans-hero-visual {
+      min-height: 205px;
+    }
+
+    .loans-hero-image-primary {
+      width: 82%;
+      height: 175px;
+    }
+
+    .loans-hero-image-secondary {
+      width: 42%;
+      height: 102px;
+    }
+
+    .loans-hero-card {
+      right: 0;
+      bottom: 0;
+      width: min(220px, 62%);
+      padding: 10px 12px;
+    }
+
+    .loans-currency-control {
+      min-width: 112px;
+    }
+
+    .loans-role-control {
+      min-width: 180px;
+    }
+
     .loans-status-cards {
       grid-template-columns: 1fr;
+    }
+
+    .loan-funding-summary {
+      grid-template-columns: 1fr;
+    }
+  }
+}
+
+.loans-dialog.MuiPaper-root {
+    background: #fff !important;
+    color: #1e293b;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    box-shadow: 0 24px 60px rgba(15, 35, 58, 0.2);
+  }
+
+.loans-dialog {
+    .MuiDialogTitle-root {
+      color: #173b60;
+      font-weight: 750;
+    }
+
+    .loan-slider-field {
+      box-sizing: border-box;
+      padding: 18px 20px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+
+      .MuiSlider-root {
+        color: #1769aa;
+      }
+    }
+
+    .loan-payment-estimate {
+      box-sizing: border-box;
+      padding: 22px 24px;
+      background: linear-gradient(120deg, #eff7ff, #f3fbfb);
+      border: 1px solid #cfe1f2;
+      border-left: 5px solid #1594a2;
+      border-radius: 14px;
+
+      .MuiTypography-caption {
+        display: block;
+        color: #1769aa;
+        font-weight: 750;
+        letter-spacing: 0.06em;
+      }
+
+      .MuiTypography-h5 {
+        margin: 4px 0;
+        color: #173b60;
+        font-weight: 750;
+      }
+
+      .MuiTypography-body2 {
+        color: #64748b;
+      }
+    }
+
+    .MuiDialogContent-root,
+    .MuiDialogActions-root {
+      color: #334155;
+    }
+
+    .MuiTypography-root {
+      color: inherit;
+    }
+
+    .MuiInputBase-root {
+      color: #1e293b;
+      background: #fff;
+    }
+
+    .MuiInputLabel-root {
+      color: #64748b;
+
+      &.Mui-focused {
+        color: #1769aa;
+      }
+    }
+
+    .MuiOutlinedInput-notchedOutline {
+      border-color: #cbd5e1;
+    }
+
+    .MuiButton-root {
+      text-transform: none;
+      border-radius: 10px;
+    }
+  }
+
+.loans-menu-paper.MuiPaper-root {
+    background: #fff;
+    color: #1e293b;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 12px 28px rgba(15, 35, 58, 0.14);
+
+    .MuiMenuItem-root {
+      color: #334155;
+
+      &:hover,
+      &.Mui-selected {
+        background: #eff7ff;
+        color: #124f84;
     }
   }
 }

@@ -152,6 +152,20 @@ export async function updateLoanCompleteness(
   return readJson(response) as Promise<LoanApplication>
 }
 
+export async function updateLoanFinancials(
+  actor: LoanUser,
+  applicationId: string,
+  version: number,
+  monthlyDebtsMinor: number,
+): Promise<LoanApplication> {
+  const response = await apiFetch(`/api/loans/${applicationId}/financials`, {
+    method: 'PATCH',
+    headers: headers(actor),
+    body: JSON.stringify({ version, monthlyDebtsMinor }),
+  })
+  return readJson(response) as Promise<LoanApplication>
+}
+
 export async function addLoanNote(
   actor: LoanUser,
   applicationId: string,

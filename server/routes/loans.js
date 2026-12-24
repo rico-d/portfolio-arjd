@@ -131,12 +131,11 @@ function validateSignature(buffer) {
   return false
 }
 
-function normalizePayload(body) {
+function normalizePayload(body, monthlyDebtsMinor = 0) {
   const {
     applicantName, purpose, amountMinor, termMonths,
-    grossMonthlyIncomeMinor, monthlyDebtsMinor,
+    grossMonthlyIncomeMinor,
   } = body
-
   if (!applicantName?.trim()) return { error: 'Applicant name is required' }
   if (!purpose?.trim()) return { error: 'Loan purpose is required' }
 
@@ -239,6 +238,7 @@ function seededApplication(index, status, purpose, amountMinor, termMonths, gros
     termMonths,
     grossMonthlyIncomeMinor: grossMinor,
     monthlyDebtsMinor: debtsMinor,
+    monthlyDebtsEnteredById: status === 'Draft' ? null : officer.id,
     newMonthlyPaymentMinor: paymentMinor,
     dtiBasisPoints,
     riskFlag: dtiBasisPoints > 4000,
@@ -449,6 +449,7 @@ router.post('/', (req, res) => {
     status: 'Draft',
     version: 1,
     createdById: actor.id,
+    monthlyDebtsEnteredById: null,
     verifiedById: null,
     underwroteById: null,
     claimedById: null,
@@ -483,7 +484,7 @@ router.patch('/:id', (req, res) => {
   if (!Number.isSafeInteger(version) || version < 1) return res.status(400).json({ message: 'A valid application version is required' })
   if (application.version !== version) return res.status(409).json({ message: 'The application has changed; reload and retry' })
 
-  const normalized = normalizePayload(req.body)
+  const normalized = normalizePayload(req.body, application.monthlyDebtsMinor)
   if (normalized.error) return res.status(400).json({ message: normalized.error })
 
   const from = application.status
@@ -543,6 +544,50 @@ router.patch('/:id/completeness', (req, res) => {
   }))
   application.version += 1
   application.audit.push(audit(actor, 'updateCompleteness', application.status, application.status))
+  res.json(sanitizeForActor(application, actor))
+})
+
+router.patch('/:id/financials', (req, res) => {
+  const actor = resolveActor(req, res)
+  if (!actor) return
+  if (actor.role !== 'LoanOfficer') return res.status(403).json({ message: 'Only a LoanOfficer can update monthly debts' })
+
+  const application = applications.find((item) => item._id === req.params.id)
+  if (!application) return res.status(404).json({ message: 'Loan application not found' })
+  if (!['Submitted', 'UnderReview'].includes(application.status)) {
+    return res.status(409).json({ message: 'Monthly debts can only be updated while an application is under review' })
+  }
+
+  const { version, monthlyDebtsMinor } = req.body || {}
+  if (!Number.isSafeInteger(version) || version < 1) {
+    return res.status(400).json({ message: 'A valid application version is required' })
+  }
+  if (application.version !== version) {
+    return res.status(409).json({ message: 'The application has changed; reload and retry' })
+  }
+  if (!Number.isSafeInteger(monthlyDebtsMinor) || monthlyDebtsMinor < 0) {
+    return res.status(400).json({ message: 'Monthly debts must be a safe non-negative amount' })
+  }
+
+  const dtiBasisPoints = calculateDtiBasisPoints(
+    application.grossMonthlyIncomeMinor,
+    monthlyDebtsMinor,
+    application.newMonthlyPaymentMinor,
+  )
+  if (dtiBasisPoints === null) return res.status(409).json({ message: 'The application has invalid income or payment values' })
+
+  application.monthlyDebtsMinor = monthlyDebtsMinor
+  application.monthlyDebtsEnteredById = actor.id
+  application.dtiBasisPoints = dtiBasisPoints
+  application.riskFlag = dtiBasisPoints > loanSettings.dtiThresholdBasisPoints
+  application.riskAssessment = calculateRiskAssessment({
+    grossMonthlyIncomeMinor: application.grossMonthlyIncomeMinor,
+    monthlyDebtsMinor,
+    newMonthlyPaymentMinor: application.newMonthlyPaymentMinor,
+    amountMinor: application.amountMinor,
+  }, loanSettings.dtiThresholdBasisPoints)
+  application.version += 1
+  application.audit.push(audit(actor, 'updateMonthlyDebts', application.status, application.status))
   res.json(sanitizeForActor(application, actor))
 })
 

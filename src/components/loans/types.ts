@@ -125,6 +125,7 @@ export interface LoanApplication {
   termMonths: number
   grossMonthlyIncomeMinor: number
   monthlyDebtsMinor: number
+  monthlyDebtsEnteredById: string | null
   newMonthlyPaymentMinor: number
   dtiBasisPoints: number
   riskFlag: boolean
@@ -156,7 +157,6 @@ export interface CreateLoanPayload {
   amountMinor: number
   termMonths: number
   grossMonthlyIncomeMinor: number
-  monthlyDebtsMinor: number
 }
 
 export type UpdateLoanPayload = CreateLoanPayload
@@ -166,6 +166,7 @@ export interface LoanSettings {
   dtiThresholdBasisPoints: number
   amountMinorMin: number
   amountMinorMax: number
+  totalAvailableFundsMinor: number
   termMonthsMin: number
   termMonthsMax: number
   approvalLimits: Record<string, number>

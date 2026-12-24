@@ -3,7 +3,7 @@ const allowedStatuses = new Set([
   'Approved', 'Declined', 'Disbursed', 'Withdrawn',
 ])
 
-const ANNUAL_RATE_BPS = 720
+const ANNUAL_RATE_BPS = 100
 const TERM_MONTHS_MIN = 1
 const TERM_MONTHS_MAX = 360
 const DEFAULT_LOAN_SETTINGS = Object.freeze({
@@ -11,6 +11,7 @@ const DEFAULT_LOAN_SETTINGS = Object.freeze({
   dtiThresholdBasisPoints: 4000,
   amountMinorMin: 1,
   amountMinorMax: 1000000000,
+  totalAvailableFundsMinor: 100000000,
   termMonthsMin: TERM_MONTHS_MIN,
   termMonthsMax: TERM_MONTHS_MAX,
 })
@@ -69,6 +70,7 @@ const transitionTable = Object.freeze({
     to: 'UnderReview',
     setVerifiedById: true,
     requiresCompleteness: true,
+    requiresMonthlyDebts: true,
   },
   return: {
     roles: ['LoanOfficer', 'Underwriter'],
@@ -189,6 +191,9 @@ function planTransition(application, actor, action, reason = '', details = {}) {
     const complete = application.completenessChecklist?.every((item) => !item.required || item.complete)
     if (!complete) return { ok: false, status: 409, message: 'The completeness checklist must be complete before underwriting' }
   }
+  if (transition.requiresMonthlyDebts && !application.monthlyDebtsEnteredById) {
+    return { ok: false, status: 409, message: 'A Loan Officer must record monthly debts before underwriting' }
+  }
   if (transition.requiresReply && !validateReason(application.infoRequest?.reply)) {
     return { ok: false, status: 409, message: 'A reply is required before resubmitting' }
   }
@@ -305,6 +310,7 @@ function validateLoanSettings(candidate, approverIds = []) {
     'dtiThresholdBasisPoints',
     'amountMinorMin',
     'amountMinorMax',
+    'totalAvailableFundsMinor',
     'termMonthsMin',
     'termMonthsMax',
   ]
@@ -316,6 +322,9 @@ function validateLoanSettings(candidate, approverIds = []) {
   }
   if (candidate.amountMinorMin < 1 || candidate.amountMinorMax < candidate.amountMinorMin) {
     return { ok: false, error: 'Amount limits are invalid' }
+  }
+  if (candidate.totalAvailableFundsMinor < 1) {
+    return { ok: false, error: 'The available funding amount must be positive' }
   }
   if (candidate.termMonthsMin < 1
     || candidate.termMonthsMax < candidate.termMonthsMin
@@ -339,6 +348,7 @@ function validateLoanSettings(candidate, approverIds = []) {
       dtiThresholdBasisPoints: candidate.dtiThresholdBasisPoints,
       amountMinorMin: candidate.amountMinorMin,
       amountMinorMax: candidate.amountMinorMax,
+      totalAvailableFundsMinor: candidate.totalAvailableFundsMinor,
       termMonthsMin: candidate.termMonthsMin,
       termMonthsMax: candidate.termMonthsMax,
       approvalLimits: Object.fromEntries(

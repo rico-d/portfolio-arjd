@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  AccountBalance, ArrowBack, Add, Download, ListAlt, Refresh, RestartAlt,
+  AccountBalance, ArrowBack, Add, Download, ListAlt, MoreVert, Refresh, RestartAlt,
   Settings as SettingsIcon, UploadFile, WarningAmber,
 } from '@mui/icons-material'
 import {
   Alert, AppBar, Box, Button, ButtonBase, Checkbox, Chip, Container, Dialog,
   DialogActions, DialogContent, DialogTitle, Divider, FormControl, IconButton,
-  FormControlLabel, FormGroup, InputLabel, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell,
+  FormControlLabel, FormGroup, InputLabel, Menu, MenuItem, Paper, Select, Slider, Stack, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Toolbar, Typography,
 } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
 import {
   createLoan, deleteLoan, fetchLoanConfig, fetchLoanDashboard, fetchLoans,
   fetchLoanSettings, fetchLoanUsers,
-  performLoanAction, updateLoan, updateLoanCompleteness, uploadLoanDocument,
+  performLoanAction, updateLoan, updateLoanCompleteness, updateLoanFinancials, uploadLoanDocument,
   addLoanNote, resetLoanDemo, updateLoanSettings,
 } from '../components/loans/api'
 import { calculateMonthlyPaymentMinor } from '../components/loans/payment'
@@ -43,9 +43,110 @@ const statusLabel: Record<LoanStatus, string> = {
   Disbursed: 'Disbursed', Withdrawn: 'Withdrawn',
 }
 
-const money = (minor: number) => new Intl.NumberFormat('en-US', {
-  style: 'currency', currency: 'USD', maximumFractionDigits: 0,
-}).format(minor / 100)
+const statusOrder: LoanStatus[] = [
+  'Draft', 'Submitted', 'UnderReview', 'InfoRequested', 'PendingApproval',
+  'Approved', 'Declined', 'Disbursed', 'Withdrawn',
+]
+
+type LoanActionOption = {
+  action: string
+  label: string
+  disabled?: boolean
+  details?: { conditionId?: string }
+}
+
+function LoanActionsDropdown({
+  actions,
+  busy,
+  onAction,
+}: {
+  actions: LoanActionOption[]
+  busy: boolean
+  onAction: (item: LoanActionOption) => void
+}) {
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
+
+  return (
+    <>
+      <Button
+        size="small"
+        endIcon={<MoreVert />}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(anchorEl)}
+        disabled={busy || actions.length === 0}
+        onClick={(event) => setAnchorEl(event.currentTarget)}
+      >
+        Actions
+      </Button>
+      <Menu
+        anchorEl={anchorEl}
+        open={Boolean(anchorEl)}
+        onClose={() => setAnchorEl(null)}
+        slotProps={{ paper: { className: 'loans-menu-paper' } }}
+      >
+        {actions.map((item) => (
+          <MenuItem
+            key={item.action}
+            disabled={busy || item.disabled}
+            onClick={() => {
+              setAnchorEl(null)
+              onAction(item)
+            }}
+          >
+            {item.label}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  )
+}
+
+const currencyCodes = ['USD', 'EUR', 'PHP'] as const
+type LoanCurrency = typeof currencyCodes[number]
+type ExchangeRates = Partial<Record<LoanCurrency, number>> & { USD: number }
+
+const loanPurposeOptions = [
+  'Home improvement',
+  'Debt consolidation',
+  'Vehicle purchase',
+  'Education',
+  'Medical expenses',
+  'Small business',
+  'Emergency expenses',
+  'Travel',
+  'Others',
+]
+
+function formatMoney(minor: number, currency: LoanCurrency, rate: number): string {
+  const convertedMinor = Math.round(minor * rate)
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(convertedMinor / 100)
+}
+
+function displayAmount(minor: number, rate: number): number {
+  return Math.round(minor * rate) / 100
+}
+
+function parseMoneyInput(value: string): number {
+  const normalized = value.replace(/,/g, '').trim()
+  if (!normalized) return NaN
+  const amount = Number(normalized)
+  return Number.isFinite(amount) ? amount : NaN
+}
+
+function formatGroupedAmount(value: string): string {
+  const normalized = value.replace(/,/g, '').replace(/[^\d.]/g, '')
+  const decimalIndex = normalized.indexOf('.')
+  const whole = (decimalIndex < 0 ? normalized : normalized.slice(0, decimalIndex))
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  if (decimalIndex < 0) return whole
+  const decimals = normalized.slice(decimalIndex + 1).replace(/\./g, '').slice(0, 2)
+  return `${whole}.${decimals}`
+}
 
 const nextStep = (status: LoanStatus): string => {
   const steps: Record<LoanStatus, string> = {
@@ -86,6 +187,7 @@ type SettingsForm = {
   dtiThresholdBasisPoints: string
   amountMinorMin: string
   amountMinorMax: string
+  totalAvailableFundsMinor: string
   termMonthsMin: string
   termMonthsMax: string
   approvalLimits: Record<string, string>
@@ -96,6 +198,7 @@ const settingsFormFromConfig = (config: {
   dtiThresholdBasisPoints: number
   amountMinorMin: number
   amountMinorMax: number
+  totalAvailableFundsMinor: number
   termMonthsMin: number
   termMonthsMax: number
   approvalLimits: Record<string, number>
@@ -105,6 +208,7 @@ const settingsFormFromConfig = (config: {
   dtiThresholdBasisPoints: String(config.dtiThresholdBasisPoints),
   amountMinorMin: String(config.amountMinorMin),
   amountMinorMax: String(config.amountMinorMax),
+  totalAvailableFundsMinor: String(config.totalAvailableFundsMinor),
   termMonthsMin: String(config.termMonthsMin),
   termMonthsMax: String(config.termMonthsMax),
   approvalLimits: Object.fromEntries(
@@ -125,6 +229,10 @@ export default function Loans() {
   const navigate = useNavigate()
   const [users, setUsers] = useState<LoanUser[]>(DEMO_LOAN_USERS)
   const [actor, setActor] = useState<LoanUser | null>(DEMO_LOAN_USERS[0])
+  const [currency, setCurrency] = useState<LoanCurrency>('USD')
+  const [exchangeRates, setExchangeRates] = useState<ExchangeRates>({ USD: 1 })
+  const [exchangeRateDate, setExchangeRateDate] = useState('')
+  const [exchangeRateError, setExchangeRateError] = useState('')
   const [applications, setApplications] = useState<LoanApplication[]>([])
   const [selected, setSelected] = useState<LoanApplication | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
@@ -159,15 +267,17 @@ export default function Loans() {
   const [resetOpen, setResetOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [monthlyDebtsInput, setMonthlyDebtsInput] = useState('')
   const [form, setForm] = useState({
-    applicantName: 'Avery Applicant', purpose: '', amount: '', termMonths: '36',
-    grossIncome: '', monthlyDebts: '0',
+    applicantName: 'Avery Applicant', purpose: '', otherPurpose: '', amount: '', termMonths: '36',
+    grossIncome: '',
   })
   const [config, setConfig] = useState<LoanConfig>({
-    annualRateBasisPoints: 720,
+    annualRateBasisPoints: 100,
     dtiThresholdBasisPoints: 4000,
     amountMinorMin: 1,
     amountMinorMax: 1000000000,
+    totalAvailableFundsMinor: 100000000,
     termMonthsMin: 1,
     termMonthsMax: 360,
     approvalLimits: {
@@ -177,6 +287,29 @@ export default function Loans() {
     version: 1,
   })
   const [settingsForm, setSettingsForm] = useState<SettingsForm>(() => settingsFormFromConfig(config))
+  const exchangeRate = exchangeRates[currency] || 1
+  const money = (minor: number) => formatMoney(minor, currency, exchangeRate)
+  const toUsdMinor = (amount: number) => Math.round((amount * 100) / exchangeRate)
+  const usdMinorToDisplay = (minor: number) => displayAmount(minor, exchangeRate)
+
+  const changeCurrency = (nextCurrency: LoanCurrency) => {
+    const nextRate = exchangeRates[nextCurrency]
+    if (!nextRate) return
+    const convertInput = (value: string) => {
+      const amount = parseMoneyInput(value)
+      if (!Number.isFinite(amount)) return value
+      const usdMinor = Math.round((amount * 100) / exchangeRate)
+      return displayAmount(usdMinor, nextRate).toFixed(2)
+    }
+
+    setForm((current) => ({
+      ...current,
+      amount: convertInput(current.amount),
+      grossIncome: convertInput(current.grossIncome),
+    }))
+    setMonthlyDebtsInput(convertInput)
+    setCurrency(nextCurrency)
+  }
 
   const loadApplications = async (currentActor: LoanUser) => {
     try {
@@ -225,6 +358,41 @@ export default function Loans() {
   }, [])
 
   useEffect(() => {
+    let active = true
+    fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,PHP')
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Exchange-rate service returned ${response.status}`)
+        const payload: unknown = await response.json()
+        if (typeof payload !== 'object' || payload === null) throw new Error('Exchange-rate response was invalid')
+        const data = payload as Record<string, unknown>
+        const rates = data.rates
+        if (data.base !== 'USD' || typeof data.date !== 'string' || typeof rates !== 'object' || rates === null) {
+          throw new Error('Exchange-rate response was incomplete')
+        }
+        const rateValues = rates as Record<string, unknown>
+        const eur = rateValues.EUR
+        const php = rateValues.PHP
+        if (typeof eur !== 'number' || !Number.isFinite(eur) || eur <= 0
+          || typeof php !== 'number' || !Number.isFinite(php) || php <= 0) {
+          throw new Error('Exchange-rate response did not include valid EUR and PHP rates')
+        }
+        return { date: data.date, rates: { USD: 1, EUR: eur, PHP: php } as ExchangeRates }
+      })
+      .then((result) => {
+        if (!active) return
+        setExchangeRates(result.rates)
+        setExchangeRateDate(result.date)
+        setExchangeRateError('')
+      })
+      .catch((rateError: unknown) => {
+        if (active) setExchangeRateError(rateError instanceof Error ? rateError.message : 'Unable to load live exchange rates')
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
     if (actor?.role === 'Admin') {
       void loadDashboard(actor)
       fetchLoanSettings(actor)
@@ -245,10 +413,16 @@ export default function Loans() {
   }, [actor])
 
   const paymentEstimate = useMemo(() => {
-    const amountMinor = Math.round(Number(form.amount) * 100)
+    const amountMinor = Math.round((parseMoneyInput(form.amount) * 100) / exchangeRate)
     const termMonths = Number(form.termMonths)
     return calculateMonthlyPaymentMinor(amountMinor, termMonths, config.annualRateBasisPoints)
-  }, [form.amount, form.termMonths, config.annualRateBasisPoints])
+  }, [form.amount, form.termMonths, config.annualRateBasisPoints, exchangeRate])
+  const minAmountValue = usdMinorToDisplay(config.amountMinorMin)
+  const maxAmountValue = usdMinorToDisplay(config.amountMinorMax)
+  const parsedAmountValue = parseMoneyInput(form.amount)
+  const amountSliderValue = Number.isFinite(parsedAmountValue)
+    ? Math.max(minAmountValue, Math.min(maxAmountValue, parsedAmountValue))
+    : minAmountValue
 
   const summary = useMemo(() => {
     const open = applications.filter((item) => !['Approved', 'Declined', 'Disbursed', 'Withdrawn'].includes(item.status)).length
@@ -257,6 +431,25 @@ export default function Loans() {
     const disbursed = applications.filter((item) => item.status === 'Disbursed').length
     return { open, approval, risk, disbursed }
   }, [applications])
+
+  const fundingProjection = useMemo(() => {
+    const committedFundsMinor = applications
+      .filter((application) => ['Approved', 'Disbursed'].includes(application.status))
+      .reduce((total, application) => total + application.amountMinor, 0)
+    const projectedInterest = applications
+      .filter((application) => !['Declined', 'Withdrawn'].includes(application.status))
+      .reduce((total, application) => {
+        const repaymentMinor = application.newMonthlyPaymentMinor * application.termMonths
+        return total + (Number.isSafeInteger(repaymentMinor)
+          ? Math.max(0, repaymentMinor - application.amountMinor)
+          : 0)
+      }, 0)
+    return {
+      committedFundsMinor,
+      remainingFundsMinor: config.totalAvailableFundsMinor - committedFundsMinor,
+      projectedInterestMinor: projectedInterest,
+    }
+  }, [applications, config.totalAvailableFundsMinor])
 
   const displayedApplications = useMemo(() => {
     let visible = applications
@@ -287,6 +480,16 @@ export default function Loans() {
     }
     return visible
   }, [applications, actor?.role, dashboardStatusFilter, queueStatus, queueSearch, queueSort])
+
+  const displayedApplicationGroups = useMemo(
+    () => statusOrder
+      .map((status) => ({
+        status,
+        applications: displayedApplications.filter((application) => application.status === status),
+      }))
+      .filter((group) => group.applications.length > 0),
+    [displayedApplications],
+  )
 
   const auditEntries = useMemo<LoanAudit[]>(() => [
     ...applications.flatMap((application) => application.audit),
@@ -341,7 +544,11 @@ export default function Loans() {
       }
       if (application.status === 'Submitted') {
         const complete = application.completenessChecklist.every((item) => !item.required || item.complete)
-        actions.push({ action: 'verifyDocuments', label: 'Send to underwriting', disabled: !complete })
+        actions.push({
+          action: 'verifyDocuments',
+          label: 'Send to underwriting',
+          disabled: !complete || !application.monthlyDebtsEnteredById,
+        })
       }
       if (['Submitted', 'UnderReview'].includes(application.status)) actions.push({ action: 'return', label: 'Return for correction' })
       if (application.status === 'Approved') actions.push({ action: 'disburse', label: 'Disburse (simulated)' })
@@ -416,13 +623,14 @@ export default function Loans() {
   ) => {
     if (item.action === 'edit') {
       setEditingApplication(application)
+      const standardPurpose = loanPurposeOptions.includes(application.purpose)
       setForm({
         applicantName: application.applicantName,
-        purpose: application.purpose,
-        amount: String(application.amountMinor / 100),
+        purpose: standardPurpose ? application.purpose : 'Other',
+        otherPurpose: standardPurpose ? '' : application.purpose,
+        amount: usdMinorToDisplay(application.amountMinor).toFixed(2),
         termMonths: String(application.termMonths),
-        grossIncome: String(application.grossMonthlyIncomeMinor / 100),
-        monthlyDebts: String(application.monthlyDebtsMinor / 100),
+        grossIncome: usdMinorToDisplay(application.grossMonthlyIncomeMinor).toFixed(2),
       })
       setEditOpen(true)
       return
@@ -436,11 +644,9 @@ export default function Loans() {
       return
     }
     if (item.action === 'replyInfo') {
-      if (!infoReply.trim()) {
-        setError('A reply is required')
-        return
-      }
-      void runAction(application, item.action, infoReply.trim())
+      setPendingAction({ application, ...item })
+      setInfoReply(application.infoRequest?.reply || '')
+      setReasonOpen(true)
       return
     }
     if (
@@ -491,6 +697,15 @@ export default function Loans() {
 
   const submitReason = () => {
     if (!pendingAction) return
+    if (pendingAction.action === 'replyInfo') {
+      if (!infoReply.trim()) {
+        setError('A reply is required')
+        return
+      }
+      setReasonOpen(false)
+      void runAction(pendingAction.application, pendingAction.action, infoReply.trim())
+      return
+    }
     if (!reason.trim()) {
       setError('A reason is required')
       return
@@ -553,6 +768,33 @@ export default function Loans() {
     }
   }
 
+  const saveMonthlyDebts = async (application: LoanApplication) => {
+    if (!actor || actor.role !== 'LoanOfficer') return
+    const amount = parseMoneyInput(monthlyDebtsInput)
+    if (!Number.isFinite(amount) || amount < 0) {
+      setError('Enter a valid non-negative monthly debt amount')
+      return
+    }
+    const monthlyDebtsMinor = toUsdMinor(amount)
+    if (!Number.isSafeInteger(monthlyDebtsMinor)) {
+      setError('Monthly debts must be a safe amount')
+      return
+    }
+
+    setBusy(true)
+    setError('')
+    try {
+      const updated = await updateLoanFinancials(actor, application._id, application.version, monthlyDebtsMinor)
+      setApplications((current) => current.map((item) => item._id === updated._id ? updated : item))
+      setSelected((current) => current?._id === updated._id ? updated : current)
+      setMonthlyDebtsInput(usdMinorToDisplay(updated.monthlyDebtsMinor).toFixed(2))
+    } catch (financialsError) {
+      setError(financialsError instanceof Error ? financialsError.message : 'Unable to update monthly debts')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const addInternalNote = async (application: LoanApplication) => {
     if (!actor || !noteText.trim()) {
       setError('A note is required')
@@ -574,12 +816,15 @@ export default function Loans() {
 
   const submitApplication = async () => {
     if (!actor) return
-    const amount = Number(form.amount)
-    const term = Number(form.termMonths)
-    const gross = Number(form.grossIncome)
-    const debts = Number(form.monthlyDebts)
+    const amount = parseMoneyInput(form.amount)
+    const term = Math.max(
+      config.termMonthsMin,
+      Math.min(config.termMonthsMax, Number(form.termMonths)),
+    )
+    const gross = parseMoneyInput(form.grossIncome)
+    const purpose = form.purpose === 'Others' ? form.otherPurpose : form.purpose
 
-    if (!form.applicantName.trim() || !form.purpose.trim() || !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(gross) || gross <= 0 || !Number.isFinite(debts) || debts < 0) {
+    if (!form.applicantName.trim() || !purpose.trim() || !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(gross) || gross <= 0) {
       setError('Complete the required fields with valid positive amounts')
       return
     }
@@ -588,21 +833,19 @@ export default function Loans() {
       return
     }
 
-    const amountMinor = Math.round(amount * 100)
-    const grossMinor = Math.round(gross * 100)
-    const debtsMinor = Math.round(debts * 100)
-    if (!Number.isSafeInteger(amountMinor) || !Number.isSafeInteger(grossMinor) || !Number.isSafeInteger(debtsMinor)) {
+    const amountMinor = toUsdMinor(amount)
+    const grossMinor = toUsdMinor(gross)
+    if (!Number.isSafeInteger(amountMinor) || !Number.isSafeInteger(grossMinor)) {
       setError('Money fields must be safe integer values')
       return
     }
 
     const payload: CreateLoanPayload = {
       applicantName: form.applicantName.trim(),
-      purpose: form.purpose.trim(),
+      purpose: purpose.trim(),
       amountMinor,
       termMonths: term,
       grossMonthlyIncomeMinor: grossMinor,
-      monthlyDebtsMinor: debtsMinor,
     }
 
     setBusy(true)
@@ -618,7 +861,7 @@ export default function Loans() {
       setCreateOpen(false)
       setEditOpen(false)
       setEditingApplication(null)
-      setForm({ applicantName: actor.name, purpose: '', amount: '', termMonths: '36', grossIncome: '', monthlyDebts: '0' })
+      setForm({ applicantName: actor.name, purpose: '', otherPurpose: '', amount: '', termMonths: '36', grossIncome: '' })
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : 'Unable to create the loan application')
     } finally {
@@ -634,6 +877,7 @@ export default function Loans() {
       dtiThresholdBasisPoints: Number(settingsForm.dtiThresholdBasisPoints),
       amountMinorMin: Number(settingsForm.amountMinorMin),
       amountMinorMax: Number(settingsForm.amountMinorMax),
+      totalAvailableFundsMinor: Number(settingsForm.totalAvailableFundsMinor),
       termMonthsMin: Number(settingsForm.termMonthsMin),
       termMonthsMax: Number(settingsForm.termMonthsMax),
       approvalLimits: Object.fromEntries(
@@ -645,6 +889,7 @@ export default function Loans() {
       values.dtiThresholdBasisPoints,
       values.amountMinorMin,
       values.amountMinorMax,
+      values.totalAvailableFundsMinor,
       values.termMonthsMin,
       values.termMonthsMax,
       ...Object.values(values.approvalLimits),
@@ -653,6 +898,7 @@ export default function Loans() {
       || values.dtiThresholdBasisPoints > 10000
       || values.amountMinorMin < 1
       || values.amountMinorMax < values.amountMinorMin
+      || values.totalAvailableFundsMinor < 1
       || values.termMonthsMin < 1
       || values.termMonthsMax < values.termMonthsMin
       || values.termMonthsMax > 360) {
@@ -741,6 +987,11 @@ export default function Loans() {
 
       <Container maxWidth="xl" className="loans-content">
         {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
+        {exchangeRateError && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            Live exchange rates are unavailable. EUR and PHP selection is disabled. {exchangeRateError}
+          </Alert>
+        )}
 
         <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', md: 'center' }} spacing={2} mb={3}>
           <Box>
@@ -748,31 +999,44 @@ export default function Loans() {
             <Typography className="loans-subtitle">Demo workflow with server-enforced roles and maker-checker separation</Typography>
           </Box>
           <Stack direction="row" spacing={1} alignItems="center">
-            <FormControl size="small" sx={{ minWidth: 210 }}>
-              <InputLabel sx={{ color: '#b8c4d6', '&.Mui-focused': { color: '#90caf9' } }}>Demo role</InputLabel>
+            <FormControl className="loans-currency-control">
+              <InputLabel>Currency</InputLabel>
+              <Select
+                className="loans-currency-select"
+                label="Currency"
+                value={currency}
+                onChange={(event) => {
+                  const nextCurrency = currencyCodes.find((code) => code === event.target.value)
+                  if (nextCurrency) changeCurrency(nextCurrency)
+                }}
+                MenuProps={{ slotProps: { paper: { className: 'loans-menu-paper' } } }}
+              >
+                {currencyCodes.map((code) => (
+                  <MenuItem key={code} value={code} disabled={!exchangeRates[code]}>
+                    {code}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            {exchangeRateDate && (
+              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+                FX {exchangeRateDate}
+              </Typography>
+            )}
+            <FormControl className="loans-role-control">
+              <InputLabel>Demo role</InputLabel>
               <Select
                 label="Demo role"
                 value={actor?.id || ''}
                 onChange={(event) => setActor(users.find((user) => user.id === event.target.value) || null)}
-                sx={{
-                  color: '#fff',
-                  bgcolor: '#171717',
-                  '& .MuiOutlinedInput-notchedOutline': { borderColor: '#4a5568' },
-                  '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#90caf9' },
-                  '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#90caf9' },
-                  '& .MuiSvgIcon-root': { color: '#90caf9' },
-                }}
                 MenuProps={{
-                  PaperProps: {
-                    sx: { bgcolor: '#171717', color: '#fff', border: '1px solid #4a5568' },
-                  },
+                  slotProps: { paper: { className: 'loans-menu-paper' } },
                 }}
               >
                 {users.map((user) => (
                   <MenuItem
                     key={user.id}
                     value={user.id}
-                    sx={{ color: '#fff', '&.Mui-selected': { bgcolor: '#23324a', color: '#90caf9' }, '&:hover': { bgcolor: '#26384f' } }}
                   >
                     {user.role} — {user.name}
                   </MenuItem>
@@ -787,9 +1051,58 @@ export default function Loans() {
                 <Button variant="outlined" startIcon={<RestartAlt />} onClick={() => setResetOpen(true)}>Reset demo</Button>
               </>
             )}
-            {actor?.role === 'Applicant' && <Button variant="contained" startIcon={<Add />} onClick={() => setCreateOpen(true)}>New application</Button>}
+            {actor?.role === 'Applicant' && (
+              <Button
+                variant="contained"
+                startIcon={<Add />}
+                onClick={() => {
+                  setForm({
+                    applicantName: actor.name,
+                    purpose: '',
+                    otherPurpose: '',
+                    amount: usdMinorToDisplay(config.amountMinorMin).toFixed(2),
+                    termMonths: String(Math.max(config.termMonthsMin, Math.min(config.termMonthsMax, 36))),
+                    grossIncome: '',
+                  })
+                  setEditingApplication(null)
+                  setEditOpen(false)
+                  setCreateOpen(true)
+                }}
+              >
+                New application
+              </Button>
+            )}
           </Stack>
         </Stack>
+
+        <Box className="loans-hero">
+          <Box className="loans-hero-copy">
+            <Typography variant="overline">A clearer loan journey</Typography>
+            <Typography variant="h3">Funding that fits your goals.</Typography>
+            <Typography variant="body1">
+              Follow each application from first steps through review, with the details and next actions easy to find.
+            </Typography>
+          </Box>
+          <Box className="loans-hero-visual">
+            <img
+              className="loans-hero-image loans-hero-image-primary"
+              src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1400&q=80"
+              alt="Small business owners discussing plans together"
+              loading="lazy"
+            />
+            <img
+              className="loans-hero-image loans-hero-image-secondary"
+              src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=900&q=80"
+              alt="Business advisers reviewing a funding plan"
+              loading="lazy"
+            />
+            <Paper className="loans-hero-card">
+              <Typography variant="caption">YOUR APPLICATION</Typography>
+              <Typography variant="h6">Clear steps. Helpful updates.</Typography>
+              <Typography variant="body2">Review status and next actions in one place.</Typography>
+            </Paper>
+          </Box>
+        </Box>
 
         {actor?.role === 'Admin' && dashboard ? (
           <Box className="loans-dashboard">
@@ -819,6 +1132,59 @@ export default function Loans() {
                 </ButtonBase>
               ))}
             </Box>
+            <Paper className="loan-funding-panel">
+              <Typography variant="h6">Funding and earnings estimate</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Report only; approvals are not blocked by the estimated balance. Interest assumes every listed loan is fully repaid.
+              </Typography>
+              <Box className="loan-funding-summary" mt={2}>
+                <Box>
+                  <Typography variant="caption">AVAILABLE FUNDING POOL</Typography>
+                  <Typography variant="h6">{money(config.totalAvailableFundsMinor)}</Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption">APPROVED / DISBURSED PRINCIPAL</Typography>
+                  <Typography variant="h6">{money(fundingProjection.committedFundsMinor)}</Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption">ESTIMATED REMAINING FUNDS</Typography>
+                  <Typography variant="h6">{money(fundingProjection.remainingFundsMinor)}</Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption">POTENTIAL PIPELINE INTEREST</Typography>
+                  <Typography variant="h6">{money(fundingProjection.projectedInterestMinor)}</Typography>
+                </Box>
+              </Box>
+              <TableContainer className="loan-funding-table">
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Reference</TableCell>
+                      <TableCell>Status</TableCell>
+                      <TableCell align="right">Funds needed</TableCell>
+                      <TableCell align="right">Estimated interest if funded</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {applications.map((application) => {
+                      const isEligible = !['Declined', 'Withdrawn'].includes(application.status)
+                      const repaymentMinor = application.newMonthlyPaymentMinor * application.termMonths
+                      const estimatedInterestMinor = isEligible && Number.isSafeInteger(repaymentMinor)
+                        ? Math.max(0, repaymentMinor - application.amountMinor)
+                        : 0
+                      return (
+                        <TableRow key={application._id}>
+                          <TableCell>{application.reference}</TableCell>
+                          <TableCell>{statusLabel[application.status]}</TableCell>
+                          <TableCell align="right">{money(application.amountMinor)}</TableCell>
+                          <TableCell align="right">{isEligible ? money(estimatedInterestMinor) : '—'}</TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Paper>
           </Box>
         ) : (
           <Box className="loans-summary">
@@ -840,7 +1206,12 @@ export default function Loans() {
             />
             <FormControl size="small" sx={{ minWidth: 180 }}>
               <InputLabel>Status</InputLabel>
-              <Select label="Status" value={queueStatus} onChange={(event) => setQueueStatus(event.target.value)}>
+              <Select
+                label="Status"
+                value={queueStatus}
+                onChange={(event) => setQueueStatus(event.target.value)}
+                MenuProps={{ slotProps: { paper: { className: 'loans-menu-paper' } } }}
+              >
                 <MenuItem value="All">All statuses</MenuItem>
                 <MenuItem value="Submitted">Submitted</MenuItem>
                 <MenuItem value="UnderReview">Under review</MenuItem>
@@ -849,7 +1220,12 @@ export default function Loans() {
             </FormControl>
             <FormControl size="small" sx={{ minWidth: 180 }}>
               <InputLabel>Sort</InputLabel>
-              <Select label="Sort" value={queueSort} onChange={(event) => setQueueSort(event.target.value)}>
+              <Select
+                label="Sort"
+                value={queueSort}
+                onChange={(event) => setQueueSort(event.target.value)}
+                MenuProps={{ slotProps: { paper: { className: 'loans-menu-paper' } } }}
+              >
                 <MenuItem value="age-desc">Oldest in status</MenuItem>
                 <MenuItem value="age-asc">Newest in status</MenuItem>
                 <MenuItem value="reference">Reference</MenuItem>
@@ -864,75 +1240,97 @@ export default function Loans() {
             <Typography variant="body1" color="text.secondary">No applications found.</Typography>
           </Stack>
         ) : (
-          <TableContainer component={Paper} className="loans-table">
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Reference</TableCell><TableCell>Applicant</TableCell><TableCell>Purpose</TableCell>
-                  <TableCell>Amount</TableCell><TableCell>DTI</TableCell><TableCell>Status</TableCell>
-                  {actor?.role === 'LoanOfficer' && (
-                    <>
-                      <TableCell>Age in status</TableCell><TableCell>Claimed by</TableCell>
-                    </>
-                  )}
-                  <TableCell align="right">Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {displayedApplications.map((application) => (
-                  <TableRow key={application._id} hover>
-                    <TableCell>
-                      <Button
-                        variant="text"
-                        onClick={() => {
-                          setSelected(application)
-                          setInfoReply(application.infoRequest?.reply || '')
-                        }}
-                      >
-                        {application.reference}
-                      </Button>
-                    </TableCell>
-                    <TableCell>{application.applicantName}</TableCell>
-                    <TableCell>{application.purpose}</TableCell>
-                    <TableCell>{money(application.amountMinor)}</TableCell>
-                    <TableCell>
-                      <Stack direction="row" alignItems="center" spacing={0.5}>
-                        <span>{(application.dtiBasisPoints / 100).toFixed(1)}%</span>
-                        {application.riskFlag && <WarningAmber fontSize="small" color="warning" />}
-                      </Stack>
-                    </TableCell>
-                    <TableCell><Chip className="loan-status-chip" label={statusLabel[application.status]} size="small" color={statusColor[application.status]} /></TableCell>
-                    {actor?.role === 'LoanOfficer' && (
-                      <>
-                        <TableCell>{ageInStatus(application.statusEnteredAt)}</TableCell>
-                        <TableCell>{application.claimedByName || 'Unclaimed'}</TableCell>
-                      </>
-                    )}
-                    <TableCell align="right">
-                      <Stack direction="row" justifyContent="flex-end" spacing={0.5}>
-                        {availableActions(application).map((item) => (
-                          <Button key={item.action} size="small" disabled={busy || item.disabled} onClick={() => handleAction(application, item)}>{item.label}</Button>
-                        ))}
-                      </Stack>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {displayedApplications.length === 0 && <TableRow><TableCell colSpan={actor?.role === 'LoanOfficer' ? 9 : 7} align="center">No applications visible to this role.</TableCell></TableRow>}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <Stack spacing={2} className="loan-status-groups">
+            {displayedApplicationGroups.map((group) => (
+              <Box key={group.status} className="loan-status-group">
+                <Stack direction="row" alignItems="center" spacing={1} mb={1}>
+                  <Typography variant="h6">{statusLabel[group.status]}</Typography>
+                  <Chip size="small" label={group.applications.length} color={statusColor[group.status]} />
+                </Stack>
+                <TableContainer component={Paper} className="loans-table">
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Reference</TableCell><TableCell>Applicant</TableCell><TableCell>Purpose</TableCell>
+                        <TableCell>Amount</TableCell><TableCell>DTI</TableCell><TableCell>Status</TableCell>
+                        {actor?.role === 'LoanOfficer' && (
+                          <>
+                            <TableCell>Age in status</TableCell><TableCell>Claimed by</TableCell>
+                          </>
+                        )}
+                        <TableCell align="right">Actions</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {group.applications.map((application) => (
+                        <TableRow key={application._id} hover>
+                          <TableCell>
+                            <Button
+                              variant="text"
+                              onClick={() => {
+                                setSelected(application)
+                                setInfoReply(application.infoRequest?.reply || '')
+                                setMonthlyDebtsInput(application.monthlyDebtsEnteredById
+                                  ? usdMinorToDisplay(application.monthlyDebtsMinor).toFixed(2)
+                                  : '')
+                              }}
+                            >
+                              {application.reference}
+                            </Button>
+                          </TableCell>
+                          <TableCell>{application.applicantName}</TableCell>
+                          <TableCell>{application.purpose}</TableCell>
+                          <TableCell>{money(application.amountMinor)}</TableCell>
+                          <TableCell>
+                            <Stack direction="row" alignItems="center" spacing={0.5}>
+                              <span>{(application.dtiBasisPoints / 100).toFixed(1)}%</span>
+                              {application.riskFlag && <WarningAmber fontSize="small" color="warning" />}
+                            </Stack>
+                          </TableCell>
+                          <TableCell><Chip className="loan-status-chip" label={statusLabel[application.status]} size="small" color={statusColor[application.status]} /></TableCell>
+                          {actor?.role === 'LoanOfficer' && (
+                            <>
+                              <TableCell>{ageInStatus(application.statusEnteredAt)}</TableCell>
+                              <TableCell>{application.claimedByName || 'Unclaimed'}</TableCell>
+                            </>
+                          )}
+                          <TableCell align="right">
+                            <LoanActionsDropdown
+                              actions={availableActions(application)}
+                              busy={busy}
+                              onAction={(item) => handleAction(application, item)}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Box>
+            ))}
+          </Stack>
         )}
       </Container>
 
-      <Dialog open={settingsOpen} onClose={() => setSettingsOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        maxWidth="sm"
+        fullWidth
+        slotProps={{ paper: { className: 'loans-dialog' } }}
+      >
         <DialogTitle>Loan settings</DialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <TextField
-              label="Annual interest rate (basis points)"
+              label="Annual interest rate (%)"
               type="number"
-              value={settingsForm.annualRateBasisPoints}
-              onChange={(event) => setSettingsForm({ ...settingsForm, annualRateBasisPoints: event.target.value })}
+              value={(Number(settingsForm.annualRateBasisPoints) / 100).toFixed(2)}
+              slotProps={{ htmlInput: { min: 0, step: 0.01 } }}
+              onChange={(event) => setSettingsForm({
+                ...settingsForm,
+                annualRateBasisPoints: String(Math.round(Number(event.target.value) * 100)),
+              })}
             />
             <TextField
               label="DTI threshold (basis points)"
@@ -942,24 +1340,33 @@ export default function Loans() {
             />
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
               <TextField
-                label="Minimum amount (USD)"
+                label={`Minimum amount (${currency})`}
                 type="number"
-                value={Number(settingsForm.amountMinorMin) / 100}
+                value={usdMinorToDisplay(Number(settingsForm.amountMinorMin)).toFixed(2)}
                 onChange={(event) => setSettingsForm({
                   ...settingsForm,
-                  amountMinorMin: String(Math.round(Number(event.target.value) * 100)),
+                  amountMinorMin: event.target.value === '' ? '' : String(toUsdMinor(Number(event.target.value))),
                 })}
               />
               <TextField
-                label="Maximum amount (USD)"
+                label={`Maximum amount (${currency})`}
                 type="number"
-                value={Number(settingsForm.amountMinorMax) / 100}
+                value={usdMinorToDisplay(Number(settingsForm.amountMinorMax)).toFixed(2)}
                 onChange={(event) => setSettingsForm({
                   ...settingsForm,
-                  amountMinorMax: String(Math.round(Number(event.target.value) * 100)),
+                  amountMinorMax: event.target.value === '' ? '' : String(toUsdMinor(Number(event.target.value))),
                 })}
               />
             </Stack>
+            <TextField
+              label={`Total available funding (${currency})`}
+              type="number"
+              value={usdMinorToDisplay(Number(settingsForm.totalAvailableFundsMinor)).toFixed(2)}
+              onChange={(event) => setSettingsForm({
+                ...settingsForm,
+                totalAvailableFundsMinor: event.target.value === '' ? '' : String(toUsdMinor(Number(event.target.value))),
+              })}
+            />
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
               <TextField
                 label="Minimum term (months)"
@@ -977,14 +1384,14 @@ export default function Loans() {
             {users.filter((user) => user.role === 'Approver').map((user) => (
               <TextField
                 key={user.id}
-                label={`${user.name} approval limit (USD)`}
+                label={`${user.name} approval limit (${currency})`}
                 type="number"
-                value={Number(settingsForm.approvalLimits[user.id] || 0) / 100}
+                value={usdMinorToDisplay(Number(settingsForm.approvalLimits[user.id] || 0)).toFixed(2)}
                 onChange={(event) => setSettingsForm({
                   ...settingsForm,
                   approvalLimits: {
                     ...settingsForm.approvalLimits,
-                    [user.id]: String(Math.round(Number(event.target.value) * 100)),
+                    [user.id]: event.target.value === '' ? '' : String(toUsdMinor(Number(event.target.value))),
                   },
                 })}
               />
@@ -997,7 +1404,13 @@ export default function Loans() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={auditOpen} onClose={() => setAuditOpen(false)} maxWidth="lg" fullWidth>
+      <Dialog
+        open={auditOpen}
+        onClose={() => setAuditOpen(false)}
+        maxWidth="lg"
+        fullWidth
+        slotProps={{ paper: { className: 'loans-dialog' } }}
+      >
         <DialogTitle>Loan audit log</DialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
@@ -1011,7 +1424,12 @@ export default function Loans() {
               />
               <FormControl size="small" sx={{ minWidth: 180 }}>
                 <InputLabel>Action</InputLabel>
-                <Select label="Action" value={auditAction} onChange={(event) => setAuditAction(event.target.value)}>
+                <Select
+                  label="Action"
+                  value={auditAction}
+                  onChange={(event) => setAuditAction(event.target.value)}
+                  MenuProps={{ slotProps: { paper: { className: 'loans-menu-paper' } } }}
+                >
                   <MenuItem value="All">All actions</MenuItem>
                   {[...new Set(auditEntries.map((entry) => entry.action))].sort().map((action) => (
                     <MenuItem key={action} value={action}>{action}</MenuItem>
@@ -1020,7 +1438,12 @@ export default function Loans() {
               </FormControl>
               <FormControl size="small" sx={{ minWidth: 180 }}>
                 <InputLabel>Actor</InputLabel>
-                <Select label="Actor" value={auditActor} onChange={(event) => setAuditActor(event.target.value)}>
+                <Select
+                  label="Actor"
+                  value={auditActor}
+                  onChange={(event) => setAuditActor(event.target.value)}
+                  MenuProps={{ slotProps: { paper: { className: 'loans-menu-paper' } } }}
+                >
                   <MenuItem value="All">All actors</MenuItem>
                   {[...new Set(auditEntries.map((entry) => entry.actorName))].sort().map((actorName) => (
                     <MenuItem key={actorName} value={actorName}>{actorName}</MenuItem>
@@ -1056,7 +1479,13 @@ export default function Loans() {
         <DialogActions><Button onClick={() => setAuditOpen(false)}>Close</Button></DialogActions>
       </Dialog>
 
-      <Dialog open={resetOpen} onClose={() => setResetOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { className: 'loans-dialog' } }}
+      >
         <DialogTitle>Reset demo loan data?</DialogTitle>
         <DialogContent>
           <Typography>This restores the seeded applications and default loan settings.</Typography>
@@ -1078,17 +1507,94 @@ export default function Loans() {
         }}
         maxWidth="sm"
         fullWidth
+        slotProps={{ paper: { className: 'loans-dialog' } }}
       >
         <DialogTitle>{editOpen ? 'Edit Draft application' : 'New loan application'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <TextField label="Applicant name" value={form.applicantName} onChange={(event) => setForm({ ...form, applicantName: event.target.value })} />
-            <TextField label="Loan purpose" value={form.purpose} onChange={(event) => setForm({ ...form, purpose: event.target.value })} />
-            <TextField label="Requested amount (USD)" type="number" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
-            <TextField label="Term (months)" type="number" value={form.termMonths} onChange={(event) => setForm({ ...form, termMonths: event.target.value })} slotProps={{ htmlInput: { min: config.termMonthsMin, max: config.termMonthsMax, step: 1 } }} />
-            <TextField label="Gross monthly income (USD)" type="number" value={form.grossIncome} onChange={(event) => setForm({ ...form, grossIncome: event.target.value })} />
-            <TextField label="Monthly debts (USD)" type="number" value={form.monthlyDebts} onChange={(event) => setForm({ ...form, monthlyDebts: event.target.value })} />
-            <TextField label="Estimated monthly payment (USD)" value={paymentEstimate === null ? '' : money(paymentEstimate)} InputProps={{ readOnly: true }} />
+            <FormControl fullWidth>
+              <InputLabel>Loan purpose</InputLabel>
+              <Select
+                label="Loan purpose"
+                value={form.purpose}
+                onChange={(event) => setForm({ ...form, purpose: event.target.value, otherPurpose: '' })}
+                MenuProps={{ slotProps: { paper: { className: 'loans-menu-paper' } } }}
+              >
+                {loanPurposeOptions.map((purpose) => (
+                  <MenuItem key={purpose} value={purpose}>{purpose}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            {form.purpose === 'Others' && (
+              <TextField
+                label="Other loan purpose"
+                value={form.otherPurpose}
+                onChange={(event) => setForm({ ...form, otherPurpose: event.target.value })}
+                required
+              />
+            )}
+            <TextField
+              label={`Gross monthly income (${currency})`}
+              type="text"
+              inputMode="decimal"
+              value={form.grossIncome}
+              onChange={(event) => setForm({ ...form, grossIncome: formatGroupedAmount(event.target.value) })}
+            />
+            <Box className="loan-slider-field">
+              <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+                <Typography fontWeight={700}>Requested amount</Typography>
+                <Typography variant="h6">{money(toUsdMinor(amountSliderValue))}</Typography>
+              </Stack>
+              <Slider
+                aria-label="Requested amount"
+                value={amountSliderValue}
+                min={minAmountValue}
+                max={maxAmountValue}
+                step={0.01}
+                valueLabelDisplay="off"
+                disabled={minAmountValue === maxAmountValue}
+                onChange={(_event, value) => {
+                  const amount = Array.isArray(value) ? value[0] : value
+                  setForm({ ...form, amount: Number(amount).toFixed(2) })
+                }}
+              />
+              <Stack direction="row" justifyContent="space-between">
+                <Typography variant="caption">Minimum {money(config.amountMinorMin)}</Typography>
+                <Typography variant="caption">Maximum {money(config.amountMinorMax)}</Typography>
+              </Stack>
+            </Box>
+            <Box className="loan-slider-field">
+              <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+                <Typography fontWeight={700}>Term</Typography>
+                <Typography variant="h6">{form.termMonths} months</Typography>
+              </Stack>
+              <Slider
+                aria-label="Loan term in months"
+                value={Math.max(config.termMonthsMin, Math.min(config.termMonthsMax, Number(form.termMonths) || config.termMonthsMin))}
+                min={config.termMonthsMin}
+                max={config.termMonthsMax}
+                step={1}
+                marks
+                valueLabelDisplay="off"
+                disabled={config.termMonthsMin === config.termMonthsMax}
+                onChange={(_event, value) => {
+                  const months = Array.isArray(value) ? value[0] : value
+                  setForm({ ...form, termMonths: String(months) })
+                }}
+              />
+              <Stack direction="row" justifyContent="space-between">
+                <Typography variant="caption">Minimum {config.termMonthsMin} months</Typography>
+                <Typography variant="caption">Maximum {config.termMonthsMax} months</Typography>
+              </Stack>
+            </Box>
+            <Paper className="loan-payment-estimate">
+              <Typography variant="caption">ESTIMATED MONTHLY PAYMENT</Typography>
+              <Typography variant="h5">{paymentEstimate === null ? 'Enter an amount and term' : money(paymentEstimate)}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Calculated at {(config.annualRateBasisPoints / 100).toFixed(2)}% annual interest.
+              </Typography>
+            </Paper>
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -1105,19 +1611,37 @@ export default function Loans() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={reasonOpen} onClose={() => setReasonOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog
+        open={reasonOpen}
+        onClose={() => setReasonOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { className: 'loans-dialog' } }}
+      >
         <DialogTitle>{pendingAction?.label}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
-            <TextField
-              autoFocus
-              multiline
-              minRows={3}
-              fullWidth
-              label={pendingAction?.action.startsWith('recommend') ? 'Rationale' : 'Reason'}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
+            {pendingAction?.action === 'replyInfo' ? (
+              <TextField
+                autoFocus
+                multiline
+                minRows={3}
+                fullWidth
+                label="Your reply"
+                value={infoReply}
+                onChange={(event) => setInfoReply(event.target.value)}
+              />
+            ) : (
+              <TextField
+                autoFocus
+                multiline
+                minRows={3}
+                fullWidth
+                label={pendingAction?.action.startsWith('recommend') ? 'Rationale' : 'Reason'}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            )}
             {pendingAction?.requiresConditions && (
               <TextField
                 multiline
@@ -1133,7 +1657,13 @@ export default function Loans() {
         <DialogActions><Button onClick={() => setReasonOpen(false)}>Cancel</Button><Button variant="contained" onClick={submitReason}>Confirm</Button></DialogActions>
       </Dialog>
 
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { className: 'loans-dialog' } }}
+      >
         <DialogTitle>{confirmAction?.kind === 'delete' ? 'Delete Draft?' : 'Withdraw application?'}</DialogTitle>
         <DialogContent>
           <Typography>
@@ -1150,7 +1680,13 @@ export default function Loans() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(selected)} onClose={() => setSelected(null)} maxWidth="md" fullWidth>
+      <Dialog
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        maxWidth="md"
+        fullWidth
+        slotProps={{ paper: { className: 'loans-dialog' } }}
+      >
         {selected && (
           <>
             <DialogTitle>{selected.reference} — {statusLabel[selected.status]}</DialogTitle>
@@ -1294,7 +1830,7 @@ export default function Loans() {
                   <Paper className="loan-completeness">
                     <Typography variant="h6">Completeness checklist</Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Every required item must be complete before sending to underwriting.
+                      Every required item and the monthly-debt review must be complete before sending to underwriting.
                     </Typography>
                     <FormGroup>
                       {selected.completenessChecklist.map((item) => (
@@ -1311,6 +1847,29 @@ export default function Loans() {
                         />
                       ))}
                     </FormGroup>
+                  </Paper>
+                )}
+                {actor?.role === 'LoanOfficer' && ['Submitted', 'UnderReview'].includes(selected.status) && (
+                  <Paper className="loan-financial-input">
+                    <Typography variant="h6">Monthly debts</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Enter existing monthly debts in {currency}. {selected.monthlyDebtsEnteredById
+                        ? 'A Loan Officer has recorded this amount.'
+                        : 'This is required before sending the application to underwriting.'}
+                    </Typography>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'stretch', sm: 'center' }} spacing={1} mt={1}>
+                      <TextField
+                        label={`Monthly debts (${currency})`}
+                        type="text"
+                        inputMode="decimal"
+                        value={monthlyDebtsInput}
+                        onChange={(event) => setMonthlyDebtsInput(formatGroupedAmount(event.target.value))}
+                        disabled={busy}
+                      />
+                      <Button variant="contained" disabled={busy} onClick={() => void saveMonthlyDebts(selected)}>
+                        Save monthly debts
+                      </Button>
+                    </Stack>
                   </Paper>
                 )}
                 {(actor?.role === 'LoanOfficer' || actor?.role === 'Approver') && (
@@ -1391,11 +1950,11 @@ export default function Loans() {
               </Stack>
             </DialogContent>
             <DialogActions>
-              {availableActions(selected).map((item) => (
-                <Button key={item.action} disabled={busy || item.disabled} onClick={() => handleAction(selected, item)}>
-                  {item.label}
-                </Button>
-              ))}
+              <LoanActionsDropdown
+                actions={availableActions(selected)}
+                busy={busy}
+                onAction={(item) => handleAction(selected, item)}
+              />
               <Button onClick={() => setSelected(null)}>Close</Button>
             </DialogActions>
           </>

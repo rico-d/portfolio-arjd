@@ -1,6 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const express = require('express')
+const loansRouter = require('../routes/loans')
 const {
+  DEFAULT_LOAN_SETTINGS,
   planTransition,
   validateLoanSettings,
   calculateLoanDashboard,
@@ -16,6 +19,11 @@ const approver = { id: 'approver-1', name: 'Casey Approver', role: 'Approver', a
 const secondApprover = { id: 'approver-2', name: 'Jordan Approver', role: 'Approver', approvalLimitMinor: 5000000 }
 const admin = { id: 'admin-1', name: 'Robin Admin', role: 'Admin' }
 
+test('loan defaults start at 1% annual interest with a $1 million funding pool', () => {
+  assert.equal(DEFAULT_LOAN_SETTINGS.annualRateBasisPoints, 100)
+  assert.equal(DEFAULT_LOAN_SETTINGS.totalAvailableFundsMinor, 100000000)
+})
+
 function application(overrides = {}) {
   return {
     ownerId: applicant.id,
@@ -23,6 +31,7 @@ function application(overrides = {}) {
     createdById: applicant.id,
     verifiedById: null,
     underwroteById: null,
+    monthlyDebtsEnteredById: officer.id,
     claimedById: null,
     amountMinor: 1200000,
     approvalRecords: [],
@@ -246,6 +255,18 @@ test('underwriting requires a complete checklist', () => {
   assert.equal(planTransition(application({ status: 'Submitted' }), officer, 'verifyDocuments').to, 'UnderReview')
 })
 
+test('underwriting requires the Loan Officer to enter monthly debts', () => {
+  const missingDebts = application({
+    status: 'Submitted',
+    monthlyDebtsEnteredById: null,
+  })
+  assert.equal(planTransition(missingDebts, officer, 'verifyDocuments').status, 409)
+  assert.equal(planTransition(application({
+    status: 'Submitted',
+    monthlyDebtsEnteredById: officer.id,
+  }), officer, 'verifyDocuments').to, 'UnderReview')
+})
+
 test('DTI flag is above 40 percent only, without auto-decline', () => {
   assert.equal(calculateDtiBasisPoints(100000, 30000, 9000), 3900)
   assert.equal(calculateDtiBasisPoints(100000, 30000, 10000), 4000)
@@ -277,10 +298,11 @@ test('risk assessment uses fixed explainable rules', () => {
 
 test('loan settings validation accepts complete limits and rejects invalid limits', () => {
   const valid = {
-    annualRateBasisPoints: 720,
+    annualRateBasisPoints: 100,
     dtiThresholdBasisPoints: 4000,
     amountMinorMin: 1,
     amountMinorMax: 1000000000,
+    totalAvailableFundsMinor: 100000000,
     termMonthsMin: 1,
     termMonthsMax: 360,
     approvalLimits: {
@@ -296,6 +318,10 @@ test('loan settings validation accepts complete limits and rejects invalid limit
   assert.equal(validateLoanSettings({
     ...valid,
     termMonthsMax: 361,
+  }, ['approver-1', 'approver-2']).ok, false)
+  assert.equal(validateLoanSettings({
+    ...valid,
+    totalAvailableFundsMinor: 0,
   }, ['approver-1', 'approver-2']).ok, false)
   assert.equal(validateLoanSettings({
     ...valid,
@@ -328,4 +354,60 @@ test('dashboard metrics count statuses, average age, overdue items, and approval
   assert.equal(dashboard.overdueCount, 1)
   assert.deepEqual(dashboard.overdueApplicationIds, ['1'])
   assert.equal(dashboard.approvalRate, 50)
+})
+
+test('monthly-debt updates are LoanOfficer-only, audited and reject stale versions', async (t) => {
+  const app = express()
+  app.use(express.json())
+  app.use('/api/loans', loansRouter)
+
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise((resolve) => server.once('listening', resolve))
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve())
+  }))
+
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const endpoint = `http://127.0.0.1:${address.port}/api/loans`
+  const officerHeaders = {
+    'Content-Type': 'application/json',
+    'x-loan-user-id': '000000000000000000000002',
+    'x-loan-role': 'LoanOfficer',
+  }
+  const response = await fetch(endpoint, { headers: officerHeaders })
+  const applications = await response.json()
+  const application = applications.find((item) => item.reference === 'LN-2026-0002')
+  assert.ok(application)
+
+  const payload = JSON.stringify({ version: application.version, monthlyDebtsMinor: 12345 })
+  const forbidden = await fetch(`${endpoint}/${application._id}/financials`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-loan-user-id': '000000000000000000000001',
+      'x-loan-role': 'Applicant',
+    },
+    body: payload,
+  })
+  assert.equal(forbidden.status, 403)
+
+  const updatedResponse = await fetch(`${endpoint}/${application._id}/financials`, {
+    method: 'PATCH',
+    headers: officerHeaders,
+    body: payload,
+  })
+  assert.equal(updatedResponse.status, 200)
+  const updated = await updatedResponse.json()
+  assert.equal(updated.monthlyDebtsMinor, 12345)
+  assert.equal(updated.monthlyDebtsEnteredById, '000000000000000000000002')
+  assert.equal(updated.version, application.version + 1)
+  assert.equal(updated.audit.at(-1).action, 'updateMonthlyDebts')
+
+  const stale = await fetch(`${endpoint}/${application._id}/financials`, {
+    method: 'PATCH',
+    headers: officerHeaders,
+    body: payload,
+  })
+  assert.equal(stale.status, 409)
 })
