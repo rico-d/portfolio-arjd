@@ -108,6 +108,60 @@ Sample files: `public/migration-samples/monthly-sales-report.xlsx`, `project-exp
 
 Open locally: `/migration-tool`
 
+### 6. Housing Admin Dashboard
+
+![Housing Admin Dashboard at 1440×1080](public/screenshots/housing-admin-1440x1080.png)
+
+A two-sided snow removal and landscaping marketplace demo. Visitors can browse every approved
+provider listing, filter by category or service area, and request service without signing in or
+subscribing. Admins can sign in to manage users, moderate listings and homeowner requests, review
+provider subscriptions, invite providers with custom access, and inspect audit activity.
+By default, the marketplace and admin dashboard use fictional in-memory records and simulated
+admin sign-in. Optional MongoDB API mode persists requests and administration changes in the
+existing portfolio MongoDB database, verifies admin roles and account status on every request,
+and uses revocable server-side sessions plus hashed, single-use invitation tokens. Housing adds
+its own collections; it does not require another MongoDB deployment. No invitation email delivery
+is configured; invitation links must be shared securely. Use fictional/test data only.
+
+Concept demo · fictional data; not affiliated with any real company.
+
+Open locally: `/housing-admin`
+
+#### Enable Housing MongoDB mode
+
+Housing reuses the MongoDB deployment and database already used by the Express API. The existing
+Render service uses its configured `MONGO_URI`; keep that setting and do not provision a second
+MongoDB service or database. Housing stores data in its own collections alongside the other
+portfolio features.
+
+1. For local development, copy `server/.env.example` to `server/.env` and set `MONGO_URI` to the
+   same URI used by the existing app. Set `HOUSING_ADMIN_EMAIL` and `HOUSING_ADMIN_PASSWORD`
+   (12–128 characters); optionally set `HOUSING_ADMIN_NAME`. For Render, set the admin variables
+   in the existing service environment and leave its configured `MONGO_URI` unchanged. The seed
+   command creates the first active admin only when that email does not already exist.
+2. Run `npm --prefix server run seed:housing` once with the existing database URI and admin
+   variables available to the command. It idempotently adds the admin and fictional provider/listing
+   samples; it does not replace the app's other collections. Keep `.env` private and never commit it.
+3. Copy `.env.example` to the frontend `.env` and set `VITE_HOUSING_API=true`. Set
+   `VITE_HOUSING_API_BASE_URL` only when the API is hosted on a different origin.
+4. Start the app with `npm run dev`. The server and seed command must use the same URI. In local
+   development, if neither `MONGO_URI` nor `MONGODB_URI` is configured, the server uses MongoDB
+   Memory Server and API data resets when the server restarts.
+
+The page uses its mock service unless `VITE_HOUSING_API=true`. In API mode, admins use the
+MongoDB-backed account provisioned by the trusted seed command. Admin passwords are stored as
+scrypt hashes. Sign-in creates an eight-hour random session token; MongoDB stores only its hash,
+and sign-out revokes the session. Admin role and active account status are checked on every
+protected request. Providers set a password while accepting a copied, single-use invite link;
+waived access is applied when the account is created. No email is sent. Configure and serve the
+Express API for API mode; the existing Azure Static Web Apps configuration returns 503 for
+`/api/*`.
+
+Public service requests collect a visitor's name, email, service address or area, and request
+details. In API mode, these details are stored with the job request and visible to admins; only
+approved listings from active providers are public. This demo does not process payments or
+subscribe homeowners.
+
 ## Technology Stack
 
 - Frontend: React 19, TypeScript, Vite, Material UI, Redux Toolkit
@@ -115,7 +169,8 @@ Open locally: `/migration-tool`
 - Database: MongoDB with local MongoDB or MongoDB Memory Server fallback
 - Styling: CSS, Sass, feature-local SCSS
 - Routing: React Router
-- Testing: Node test runner for loan workflow transitions and Document Intake mock extraction
+- Testing: Housing Mongo API and invitation flows, loan workflow transitions, and Document Intake
+  extraction and export checks
 
 ## Getting Started
 
@@ -154,12 +209,14 @@ node --test server/test/*.test.js
 
 The server supports:
 
-- `MONGO_URI` or `MONGODB_URI` for a persistent MongoDB database
+- `MONGO_URI` or `MONGODB_URI` for the existing persistent MongoDB database (Render uses `MONGO_URI`)
 - `FRONTEND_URL` for deployed frontend CORS configuration
 - `PORT` for the Express server port
 - `NODE_ENV` for environment behavior
+- `HOUSING_ADMIN_EMAIL`, `HOUSING_ADMIN_PASSWORD`, and optional `HOUSING_ADMIN_NAME` for the
+  one-time Housing bootstrap command
 
-If MongoDB is unavailable, the existing server starts MongoDB Memory Server and seeds the existing demo data.
+If neither MongoDB URI is configured, the server starts MongoDB Memory Server and seeds the existing demo data.
 
 ## API routes
 
@@ -172,7 +229,8 @@ If MongoDB is unavailable, the existing server starts MongoDB Memory Server and 
 - `/api/intake/samples`
 - `/api/intake/analyze`
 - `/api/intake/cases/:id`
+- `/api/housing/*` (Housing API; requires an active admin account in MongoDB)
 
 ## Deployment
 
-The existing Render configuration builds the Vite frontend and serves it together with the Express API. Static Web Apps configuration preserves SPA routing for `/tables`, `/ecommerce`, `/loans`, `/document-intake`, and `/migration-tool`.
+The existing Render configuration builds the Vite frontend and serves it together with the Express API. Static Web Apps configuration preserves SPA routing for `/tables`, `/ecommerce`, `/loans`, `/document-intake`, `/migration-tool`, and `/housing-admin`.

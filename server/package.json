@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "seed:housing": "node seed.housing.js"
   },
   "keywords": [],
   "author": "",
@@ -17,6 +18,7 @@
     "cors": "^2.8.5",
     "dotenv": "^17.3.1",
     "express": "^4.18.2",
+    "express-rate-limit": "^8.7.6",
     "mammoth": "^1.13.1",
     "mongodb-memory-server": "^11.0.1",
     "mongoose": "^9.2.1",

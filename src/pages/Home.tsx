@@ -5,6 +5,9 @@ import {
   Toolbar,
   Typography,
   Button,
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Box,
   Container,
   Avatar,
@@ -23,69 +26,96 @@ import {
   Email,
   Work,
   Person,
-  People,
   OpenInNew,
-  ShoppingCart,
-  AccountBalance,
-  Description,
-  SwapHoriz,
+  ExpandMore,
   Menu as MenuIcon,
 } from '@mui/icons-material'
 import Bio from '../components/Bio'
+import loanApplicationScreenshot from '../components/loans/new-loan-application.png'
 
-const portfolioSamples = [
+interface PortfolioSample {
+  id: string
+  title: string
+  description: string
+  tags: string[]
+  route: string
+  buttonLabel: string
+  image: string
+  design?: string
+}
+
+const portfolioSamples: PortfolioSample[] = [
   {
     id: 'worker-management',
     title: 'Worker Management System',
     description: 'A full CRUD application built with React, Node.js, Express, and MongoDB. Manage workers with sorting, filtering, pagination, and real-time updates.',
-    icon: 'People',
     tags: ['Table', 'CRUD', 'REST API', 'MongoDB'],
     route: '/tables',
     buttonLabel: 'Open Sample',
+    image: '/screenshots/worker-management.png',
   },
   {
     id: 'ecommerce',
     title: 'Full-Stack E-Commerce Platform',
     description: 'Product catalog with shopping cart, checkout system, customer order tracking dashboard, and comprehensive admin panel for managing inventory, orders, and deliveries.',
-    icon: 'ShoppingCart',
     tags: ['User Roles', 'Role-Based Access', 'Complex Data Modeling', 'CRUD', 'REST API', 'MongoDB', 'Redux'],
     route: '/ecommerce',
     buttonLabel: 'Open E-Commerce Platform',
+    image: '/screenshots/ecommerce.png',
   },
   {
     id: 'loans',
     title: 'Loan Origination & Approval',
     description: 'A banking-style workflow demo for creating applications, document verification, underwriting, maker-checker approvals, risk screening, disbursement, and audit history.',
-    icon: 'AccountBalance',
     tags: ['Fintech', 'Role-Based Workflow', 'Maker-Checker', 'DTI Risk', 'Audit Trail', 'REST API'],
     route: '/loans',
     buttonLabel: 'Open Loan Platform',
+    image: loanApplicationScreenshot,
+  },
+  {
+    id: 'document-intake',
+    title: 'Document Intake',
+    description: 'Review extracted fields, source evidence, and saved reports in a standalone document workspace.',
+    tags: ['React', 'Node.js', 'MongoDB', 'OCR'],
+    route: '/document-intake',
+    buttonLabel: 'Open Document Intake',
+    image: '/screenshots/document-intake-1440x1080.png',
   },
   {
     id: 'ledger-bridge',
     title: 'Ledger Bridge Migration Demo',
     description: 'A front-end demo of moving sample accounts, customers, and invoices from LegacyBooks to CloudLedger, with field mapping, validation, migration progress, and simulated reconciliation.',
-    icon: 'SwapHoriz',
     tags: ['Accounting', 'Data Migration', 'Field Mapping', 'Reconciliation', 'Demo'],
     route: '/migration-tool',
     buttonLabel: 'Open Ledger Bridge',
+    image: '/screenshots/migration-tool-1440x1080.png',
   },
+  {
+    id: 'housing-admin',
+    title: 'Housing Admin Dashboard',
+    description: 'A snow removal and landscaping marketplace with public service requests, provider subscriptions, invitations, and admin moderation.',
+    tags: ['React', 'TypeScript', 'Node.js', 'MongoDB', 'RBAC', 'Moderation'],
+    route: '/housing-admin',
+    buttonLabel: 'Open Housing Marketplace',
+    image: '/screenshots/housing-admin-1440x1080.png',
+    design: 'Charcoal header, framed dark navigation, wide hero with a translucent caption, and a warm taupe ground inspired by classic real estate templates.',
+  },
+]
+
+const navigationSections = [
+  { id: 'about', label: 'About' },
+  { id: 'bio', label: 'Bio' },
+  { id: 'contact', label: 'Contact' },
 ]
 
 export default function Home() {
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileMenuAnchor, setMobileMenuAnchor] = useState<HTMLElement | null>(null)
+  const [portfolioMenuAnchor, setPortfolioMenuAnchor] = useState<HTMLElement | null>(null)
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
-  }
-
-  const iconMap: { [key: string]: React.ReactNode } = {
-    People: <People sx={{ fontSize: 48, color: '#1565c0' }} />,
-    ShoppingCart: <ShoppingCart sx={{ fontSize: 48, color: '#1565c0' }} />,
-    AccountBalance: <AccountBalance sx={{ fontSize: 48, color: '#1565c0' }} />,
-    SwapHoriz: <SwapHoriz sx={{ fontSize: 48, color: '#1565c0' }} />,
   }
 
   return (
@@ -98,43 +128,25 @@ export default function Home() {
             Rico.dev
           </Typography>
           <Stack direction="row" spacing={1} sx={{ display: { xs: 'none', md: 'flex' } }}>
-            {['about', 'bio', 'portfolio', 'contact'].map((section) => (
-              <Button key={section} sx={{ color: '#ccc', textTransform: 'capitalize' }}
-                onClick={() => scrollTo(section)}>
-                {section.charAt(0).toUpperCase() + section.slice(1)}
+            {navigationSections.map((section) => (
+              <Button
+                key={section.id}
+                sx={{ color: '#ccc', textTransform: 'none' }}
+                onClick={() => scrollTo(section.id)}
+              >
+                {section.label}
               </Button>
             ))}
             <Button
-              sx={{ color: '#90caf9', textTransform: 'capitalize', fontWeight: 700 }}
-              onClick={() => navigate('/tables')}
+              id="portfolio-sample-menu-button"
+              aria-controls={portfolioMenuAnchor ? 'portfolio-sample-menu' : undefined}
+              aria-expanded={portfolioMenuAnchor ? 'true' : undefined}
+              aria-haspopup="menu"
+              endIcon={<ExpandMore />}
+              sx={{ color: '#90caf9', textTransform: 'none', fontWeight: 700 }}
+              onClick={(event) => setPortfolioMenuAnchor(event.currentTarget)}
             >
-              Tables
-            </Button>
-            <Button
-              sx={{ color: '#90caf9', textTransform: 'capitalize', fontWeight: 700 }}
-              onClick={() => navigate('/ecommerce')}
-            >
-              E-Commerce
-            </Button>
-            <Button
-              sx={{ color: '#90caf9', textTransform: 'capitalize', fontWeight: 700 }}
-              onClick={() => navigate('/loans')}
-            >
-              Loans
-            </Button>
-            <Button
-              aria-current={location.pathname === '/document-intake' ? 'page' : undefined}
-              sx={{ color: '#90caf9', textTransform: 'capitalize', fontWeight: 700 }}
-              onClick={() => navigate('/document-intake')}
-            >
-              Document Intake
-            </Button>
-            <Button
-              aria-current={location.pathname === '/migration-tool' ? 'page' : undefined}
-              sx={{ color: '#90caf9', textTransform: 'capitalize', fontWeight: 700 }}
-              onClick={() => navigate('/migration-tool')}
-            >
-              Ledger Bridge
+              Portfolio Sample
             </Button>
           </Stack>
           <IconButton
@@ -154,28 +166,58 @@ export default function Home() {
             onClose={() => setMobileMenuAnchor(null)}
             PaperProps={{ sx: { bgcolor: '#111', border: '1px solid #282828', color: '#fff' } }}
           >
-            {['about', 'bio', 'portfolio', 'contact'].map((section) => (
-              <MenuItem key={section} onClick={() => { setMobileMenuAnchor(null); scrollTo(section) }}>
-                {section.charAt(0).toUpperCase() + section.slice(1)}
+            {navigationSections.map((section) => (
+              <MenuItem
+                key={section.id}
+                onClick={() => { setMobileMenuAnchor(null); scrollTo(section.id) }}
+              >
+                {section.label}
               </MenuItem>
             ))}
-            <MenuItem onClick={() => { setMobileMenuAnchor(null); navigate('/tables') }}>Tables</MenuItem>
-            <MenuItem onClick={() => { setMobileMenuAnchor(null); navigate('/ecommerce') }}>E-Commerce</MenuItem>
-            <MenuItem onClick={() => { setMobileMenuAnchor(null); navigate('/loans') }}>Loans</MenuItem>
             <MenuItem
-              aria-current={location.pathname === '/document-intake' ? 'page' : undefined}
-              selected={location.pathname === '/document-intake'}
-              onClick={() => { setMobileMenuAnchor(null); navigate('/document-intake') }}
+              disabled
+              sx={{
+                '&.Mui-disabled': { opacity: 1, color: '#90caf9', fontWeight: 700 },
+              }}
             >
-              Document Intake
+              Portfolio Sample
             </MenuItem>
-            <MenuItem
-              aria-current={location.pathname === '/migration-tool' ? 'page' : undefined}
-              selected={location.pathname === '/migration-tool'}
-              onClick={() => { setMobileMenuAnchor(null); navigate('/migration-tool') }}
-            >
-              Ledger Bridge
-            </MenuItem>
+            {portfolioSamples.map((sample) => (
+              <MenuItem
+                key={sample.id}
+                aria-current={location.pathname === sample.route ? 'page' : undefined}
+                selected={location.pathname === sample.route}
+                sx={{ pl: 4 }}
+                onClick={() => {
+                  setMobileMenuAnchor(null)
+                  navigate(sample.route)
+                }}
+              >
+                {sample.title}
+              </MenuItem>
+            ))}
+          </Menu>
+          <Menu
+            id="portfolio-sample-menu"
+            anchorEl={portfolioMenuAnchor}
+            open={Boolean(portfolioMenuAnchor)}
+            onClose={() => setPortfolioMenuAnchor(null)}
+            MenuListProps={{ 'aria-labelledby': 'portfolio-sample-menu-button' }}
+            PaperProps={{ sx: { bgcolor: '#111', border: '1px solid #282828', color: '#fff' } }}
+          >
+            {portfolioSamples.map((sample) => (
+              <MenuItem
+                key={sample.id}
+                aria-current={location.pathname === sample.route ? 'page' : undefined}
+                selected={location.pathname === sample.route}
+                onClick={() => {
+                  setPortfolioMenuAnchor(null)
+                  navigate(sample.route)
+                }}
+              >
+                {sample.title}
+              </MenuItem>
+            ))}
           </Menu>
         </Toolbar>
       </AppBar>
@@ -251,139 +293,151 @@ export default function Home() {
       </Box>
 
       {/* About */}
-      <Box id="about" sx={{ py: 10, bgcolor: '#111' }}>
+      <Box id="about" sx={{ py: { xs: 4, md: 5 }, bgcolor: '#111' }}>
         <Container maxWidth="xl" sx={{ px: { xs: 3, lg: 8 } }}>
-          <Stack direction="row" alignItems="center" spacing={1} mb={4}>
-            <Person sx={{ color: '#90caf9' }} />
-            <Typography variant="h4" fontWeight={700}>About Me</Typography>
-          </Stack>
-          <Divider sx={{ borderColor: '#222', mb: 4 }} />
-          <Grid container spacing={4} alignItems="center">
-            <Grid size={{ xs: 12, md: 7, xl: 8 }}>
-              <Typography variant="body1" sx={{ color: '#bbb', lineHeight: 1.9, fontSize: { xl: '1.1rem' } }}>
-                I'm a passionate full-stack developer with experience building modern web applications.
-                I enjoy turning complex problems into simple, beautiful, and intuitive designs.
-              </Typography>
-            </Grid>
-            <Grid size={{ xs: 12, md: 5, xl: 4 }}>
-              <Stack spacing={2}>
-                {[
-
-                  { label: 'Name', value: 'Rico' },
-                  { label: 'Role', value: 'Full-Stack Developer' },
-                  { label: 'Location', value: 'Pasig City, Philippines' },
-                  { label: 'Email', value: 'ricodesalisa@gmail.com' },
-                ].map(({ label, value }) => (
-                  <Paper key={label} sx={{ p: 2, bgcolor: '#1a1a1a', border: '1px solid #222', borderRadius: 2 }}>
-                    <Typography variant="caption" sx={{ color: '#90caf9' }}>{label}</Typography>
-                    <Typography variant="body1" sx={{ color: '#fff' }}>{value}</Typography>
-                  </Paper>
-                ))}
+          <Accordion
+            disableGutters
+            elevation={0}
+            sx={{
+              bgcolor: 'transparent',
+              color: 'inherit',
+              '&:before': { display: 'none' },
+            }}
+          >
+            <AccordionSummary
+              expandIcon={<ExpandMore sx={{ color: '#90caf9' }} />}
+              aria-controls="about-me-content"
+              id="about-me-header"
+              sx={{ px: 0, '&.Mui-expanded': { minHeight: 48 } }}
+            >
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <Person sx={{ color: '#90caf9' }} />
+                <Typography variant="h4" fontWeight={700}>About Me</Typography>
               </Stack>
-            </Grid>
-          </Grid>
+            </AccordionSummary>
+            <AccordionDetails id="about-me-content" sx={{ px: 0, pt: 0 }}>
+              <Divider sx={{ borderColor: '#222', mb: 4 }} />
+              <Grid container spacing={4} alignItems="center">
+                <Grid size={{ xs: 12, md: 7, xl: 8 }}>
+                  <Typography variant="body1" sx={{ color: '#bbb', lineHeight: 1.9, fontSize: { xl: '1.1rem' } }}>
+                    I'm a passionate full-stack developer with experience building modern web applications.
+                    I enjoy turning complex problems into simple, beautiful, and intuitive designs.
+                  </Typography>
+                </Grid>
+                <Grid size={{ xs: 12, md: 5, xl: 4 }}>
+                  <Stack spacing={2}>
+                    {[
+                      { label: 'Name', value: 'Rico' },
+                      { label: 'Role', value: 'Full-Stack Developer' },
+                      { label: 'Location', value: 'Pasig City, Philippines' },
+                      { label: 'Email', value: 'ricodesalisa@gmail.com' },
+                    ].map(({ label, value }) => (
+                      <Paper key={label} sx={{ p: 2, bgcolor: '#1a1a1a', border: '1px solid #222', borderRadius: 2 }}>
+                        <Typography variant="caption" sx={{ color: '#90caf9' }}>{label}</Typography>
+                        <Typography variant="body1" sx={{ color: '#fff' }}>{value}</Typography>
+                      </Paper>
+                    ))}
+                  </Stack>
+                </Grid>
+              </Grid>
+            </AccordionDetails>
+          </Accordion>
         </Container>
       </Box>
 
       {/* Bio / CV */}
-      <Box id="bio">
-        <Bio />
-      </Box>
-   
+      <Bio />
 
       {/* Portfolio Samples */}
-      <Box id="portfolio" sx={{ py: 10, bgcolor: '#0a0a0a' }}>
+      <Box
+        id="portfolio"
+        component="section"
+        aria-labelledby="portfolio-samples-heading"
+        sx={{ py: 10, bgcolor: '#0a0a0a' }}
+      >
         <Container maxWidth="xl" sx={{ px: { xs: 3, lg: 8 } }}>
           <Stack direction="row" alignItems="center" spacing={1} mb={4}>
             <Work sx={{ color: '#90caf9' }} />
-            <Typography variant="h4" fontWeight={700}>Portfolio Samples</Typography>
+            <Typography id="portfolio-samples-heading" variant="h4" fontWeight={700}>
+              Portfolio Samples
+            </Typography>
           </Stack>
           <Divider sx={{ borderColor: '#222', mb: 4 }} />
-          <Grid container spacing={4}>
-            {portfolioSamples.map((sample) => (
-              <Grid key={sample.id} size={{ xs: 12, md: 6, lg: 4 }}>
-                <Paper sx={{ p: 4, bgcolor: '#1a1a1a', border: '1px solid #222', borderRadius: 3, textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }}>
-                  <Box sx={{ mb: 2, alignSelf: 'center' }}>
-                    {iconMap[sample.icon]}
-                  </Box>
-                  <Typography variant="h6" fontWeight={700} gutterBottom color="#90caf9">
-                    {sample.title}
-                  </Typography>
-                  <Typography variant="body1" sx={{ color: '#999', mb: 3, flex: 1 }}>
-                    {sample.description}
-                  </Typography>
-                  {sample.tags.length > 0 && (
-                    <Stack direction="row" spacing={1} justifyContent="center" mb={3} flexWrap="wrap" useFlexGap>
-                      {sample.tags.map((tag) => (
-                        <Chip key={tag} label={tag} size="small" sx={{ bgcolor: '#0d1b2a', color: '#90caf9', border: '1px solid #1565c0' }} />
-                      ))}
-                    </Stack>
-                  )}
-                  <Button
-                    variant="contained"
-                    size="large"
-                    endIcon={<OpenInNew />}
-                    onClick={() => navigate(sample.route)}
-                    sx={{
-                      bgcolor: '#1565c0',
-                      textTransform: 'none',
-                      borderRadius: 2,
-                      px: 5,
-                      py: 1.5,
-                      fontSize: 16,
-                      fontWeight: 600,
-                      '&:hover': { bgcolor: '#1976d2' },
-                    }}
-                  >
-                    {sample.buttonLabel}
-                  </Button>
-                </Paper>
-              </Grid>
-            ))}
-            <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+          {portfolioSamples.map((sample, index) => (
+            <Box
+              key={sample.id}
+              id={sample.id === 'housing-admin' ? 'housing' : undefined}
+              component="article"
+              sx={{ mb: index === portfolioSamples.length - 1 ? 0 : 4 }}
+            >
               <Paper
-                role="link"
-                tabIndex={0}
-                aria-label="Open Document Intake"
-                onClick={() => navigate('/document-intake')}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    navigate('/document-intake')
-                  }
-                }}
                 sx={{
-                  p: 4,
+                  p: { xs: 3, md: 5 },
                   bgcolor: '#1a1a1a',
-                  border: '1px solid #222',
+                  border: '1px solid #282828',
                   borderRadius: 3,
-                  textAlign: 'center',
-                  height: '100%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  cursor: 'pointer',
-                  transition: 'border-color 150ms ease, transform 150ms ease',
-                  '&:hover': { borderColor: '#1565c0', transform: 'translateY(-2px)' },
-                  '&:focus-visible': { outline: '3px solid #90caf9', outlineOffset: 3 },
+                  overflow: 'hidden',
                 }}
               >
-                <Box sx={{ mb: 2, alignSelf: 'center' }}>
-                  <Description sx={{ fontSize: 48, color: '#1565c0' }} />
-                </Box>
-                <Typography variant="h6" fontWeight={700} gutterBottom color="#90caf9">
-                  Document Intake
-                </Typography>
-                <Typography variant="body1" sx={{ color: '#999', mb: 3, flex: 1 }}>
-                  AI-assisted extraction and mismatch checks for loan documents, with human review.
-                </Typography>
-                <Stack direction="row" spacing={1} justifyContent="center" mb={1} flexWrap="wrap" useFlexGap>
-                  {['React', 'Node.js', 'MongoDB', 'AI'].map((tag) => (
-                    <Chip key={tag} label={tag} size="small" sx={{ bgcolor: '#0d1b2a', color: '#90caf9', border: '1px solid #1565c0' }} />
-                  ))}
-                </Stack>
+                <Grid container spacing={4} alignItems="center">
+                  <Grid size={{ xs: 12, md: 7 }}>
+                    <Typography variant="h5" fontWeight={800} sx={{ color: '#90caf9', mb: 1 }}>
+                      {sample.title}
+                    </Typography>
+                    <Typography variant="body1" sx={{ color: '#bbb', mb: 2, lineHeight: 1.8 }}>
+                      {sample.description}
+                    </Typography>
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: sample.design ? 3 : 4 }}>
+                      {sample.tags.map((tag) => (
+                        <Chip
+                          key={tag}
+                          label={tag}
+                          size="small"
+                          sx={{ bgcolor: '#0d1b2a', color: '#90caf9', border: '1px solid #1565c0' }}
+                        />
+                      ))}
+                    </Stack>
+                    {sample.design && (
+                      <Box sx={{ mb: 3 }}>
+                        <Typography variant="subtitle2" sx={{ color: '#fff', mb: 0.5 }}>
+                          Design
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: '#999' }}>
+                          {sample.design}
+                        </Typography>
+                      </Box>
+                    )}
+                    <Button
+                      variant="contained"
+                      endIcon={<OpenInNew />}
+                      onClick={() => navigate(sample.route)}
+                      sx={{ bgcolor: '#1565c0', textTransform: 'none', borderRadius: 2, px: 4, py: 1.25 }}
+                    >
+                      {sample.buttonLabel}
+                    </Button>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 5 }}>
+                    <Box
+                      component="img"
+                      src={sample.image}
+                      alt={`${sample.title} screenshot`}
+                      loading="lazy"
+                      sx={{
+                        display: 'block',
+                        width: '100%',
+                        aspectRatio: '4 / 3',
+                        objectFit: 'contain',
+                        bgcolor: '#080808',
+                        borderRadius: 2,
+                        border: '1px solid #171717',
+                        boxShadow: '0 18px 38px rgba(0,0,0,.45)',
+                      }}
+                    />
+                  </Grid>
+                </Grid>
               </Paper>
-            </Grid>
-          </Grid>
+            </Box>
+          ))}
         </Container>
       </Box>
 
