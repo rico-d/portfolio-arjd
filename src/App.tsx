@@ -5,6 +5,7 @@ import './App.css'
 import Tables from './pages/Tables'
 import Loans from './pages/Loans'
 import DocumentIntake from './pages/DocumentIntake'
+import MigrationTool from './pages/MigrationTool'
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
         <Route path="/ecommerce" element={<ECommerce />} />
         <Route path="/loans" element={<Loans />} />
         <Route path="/document-intake" element={<DocumentIntake />} />
+        <Route path="/migration-tool" element={<MigrationTool />} />
       </Routes>
     </BrowserRouter>
   )

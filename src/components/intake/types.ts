@@ -1,167 +1,101 @@
+export type IntakeDocumentType =
+  | 'invoice'
+  | 'receipt'
+  | 'contract'
+  | 'form'
+  | 'id'
+  | 'payslip'
+  | 'other'
+
 export type IntakeSample = {
-  id: 'clean' | 'income-mismatch' | 'name-mismatch'
-  name: string
-  description: string
-  fixtureUrl?: string
-}
-
-export type ExtractedField = {
-  value: unknown
-  originalValue: unknown
-  confidence: number
-  sourceDoc: string
-  evidence: string
-  sourceFileName?: string
-  sourcePage?: number
-  sourceSearchText?: string
-}
-
-export type IntakeFinding = {
-  code: string
-  severity: 'warning' | 'blocked'
-  title: string
-  message: string
-  field: string
-  details: Record<string, unknown>
-  resolution?: {
-    status: 'Open' | 'Resolved' | 'Overridden'
-    reason: string
-    resolvedByName: string
-    role: string
-    at: string
-  }
-}
-
-export type IntakeComparison = {
-  field: 'name' | 'employer' | 'income'
-  label: string
-  declared: unknown
-  extracted: unknown
-  status: 'match' | 'mismatch' | 'missing'
-}
-
-export type IntakeSummary = {
-  status: 'Clear' | 'Needs review' | 'Blocked'
-  findingCount: number
-  overallConfidence: number
-}
-
-export type IntakeApplication = {
-  fullName: string
-  employer: string
-  declaredMonthlyIncome: number
-  declaredMonthlyDebtPayments: number
-  requestedAmount: number
-  termMonths: number
-}
-
-export type IntakeWorkflowStatus =
-  | 'Draft'
-  | 'Submitted'
-  | 'InReview'
-  | 'Underwriting'
-  | 'PendingApproval'
-  | 'Approved'
-  | 'Rejected'
-  | 'ReturnedForInfo'
-
-export type IntakeAuditEntry = {
-  at: string
-  actor: string
-  actorId?: string
-  actorName?: string
-  role?: string
-  action: string
-  from?: string
-  to?: string
-  reason?: string
-  model: string
-  promptVersion: string
-  changes: unknown
-}
-
-export type IntakeCase = {
-  publicId: string
-  status: IntakeWorkflowStatus | 'draft' | 'confirmed'
-  ownerId?: string
-  ownerName?: string
-  createdById?: string
-  processedById?: string
-  underwroteById?: string
-  version?: number
-  application: IntakeApplication
-  extracted?: Record<string, ExtractedField>
-  summary?: IntakeSummary
-  findings?: IntakeFinding[]
-  comparisons?: IntakeComparison[]
-  ruleVersion: string
-  flags: Array<{ code: string; severity: string; message: string }>
-  audit: IntakeAuditEntry[]
-  requestedItems?: string[]
-  documentChecklist?: Array<{ key: string; label: string; required: boolean; complete: boolean }>
-  infoRequest?: {
-    requestedItems: string[]
-    request: string
-    reply: string
-    requestedAt: string
-    repliedAt: string | null
-  } | null
-  underwriting?: {
-    recommendation: '' | 'Approve' | 'Decline' | 'ApproveWithConditions'
-    rationale: string
-    conditions: string[]
-    recommendedByName: string
-    recommendedAt: string
-  }
-  approvalRecords?: Array<{
-    approverName: string
-    decision: 'Approved' | 'Rejected'
-    comment: string
-    signatureConfirmed: boolean
-    at: string
-  }>
-  packageDocuments?: Array<{
-    fileName: string
-    documentType: 'payslip' | 'identity' | 'bank_statement'
-    hash: string
-    size: number
-    uploadedAt: string
-  }>
-  createdAt: string
-}
-
-export type IntakeDocument = {
-  publicId: string
-  applicationId: string
-  type: 'report'
-  name: string
-  version: number
-  creator: {
-    id: string
-    name: string
-    role: string
-  }
-  sourceFileName: string
-  ruleVersion: string
-  createdAt: string
-}
-
-export type IntakeUser = {
   id: string
   name: string
-  role: 'Applicant' | 'LoanOfficer' | 'Underwriter' | 'Approver' | 'Admin'
+  description: string
+  documentType: IntakeDocumentType
+  fileName: string
+  mediaType: string
+  fileUrl: string
 }
 
-export type IntakeSettings = {
-  incomeMismatchThreshold: number
-  stalePayPeriodDays: number
-  minimumConfidence: number
-  dtiThreshold: number
-  annualInterestRate: number
-  ruleVersion: string
+export type IntakeLine = {
+  text: string
+  confidence: number | null
 }
 
-export type IntakeAuditCase = {
+export type IntakePage = {
+  pageNumber: number | null
+  text: string
+  lines: IntakeLine[]
+  extractionMode: 'text' | 'ocr'
+  confidence: number | null
+}
+
+export type IntakeField = {
+  label: string
+  value: unknown
+  originalValue: unknown
+  confidence: number | null
+  sourcePage: number | null
+  sourceText: string
+  confirmed: boolean
+}
+
+export type IntakeTable = {
+  pageNumber: number | null
+  headers: string[]
+  rows: string[][]
+  sourceText: string
+}
+
+export type IntakeAnalysis = {
   publicId: string
-  audit: IntakeAuditEntry[]
+  fileName: string
+  mediaType: string
+  sizeBytes: number
+  documentType: IntakeDocumentType
+  detectedDocumentType: IntakeDocumentType
+  documentTypeConfidence: number | null
+  pageCount: number | null
+  pages: IntakePage[]
+  fullText: string
+  fields: IntakeField[]
+  tables: IntakeTable[]
+  fieldsToFind: string[]
+  templateId: string
+  version: number
+  createdAt: string
+  updatedAt: string
+  expiresAt: string
+}
+
+export type IntakeTemplate = {
+  _id: string
+  name: string
+  documentType: IntakeDocumentType
+  fields: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type SavedIntakeDocument = {
+  publicId: string
+  analysisId: string
+  name: string
+  version: number
+  format: 'pdf' | 'json' | 'csv'
+  contentType: string
+  createdAt: string
+  expiresAt: string
+}
+
+export type IntakeUsage = {
+  month: string
+  pagesProcessed: number
+  documentsProcessed: number
+  retentionDays: number
+}
+
+export type IntakeAnswer = {
+  answer: string
+  citation: { page: number } | { location: string } | null
 }

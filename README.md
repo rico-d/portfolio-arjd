@@ -1,6 +1,6 @@
 # Rico Portfolio App
 
-A full-stack portfolio built with React, TypeScript, Vite, Material UI, Node.js, Express, and MongoDB. It showcases four complete application demos and a professional developer profile.
+A full-stack portfolio built with React, TypeScript, Vite, Material UI, Node.js, Express, and MongoDB. It showcases five application demos and a professional developer profile.
 
 ## Portfolio Samples
 
@@ -59,58 +59,54 @@ These are selectable demo identities, not real user authentication.
 
 Open locally: `/loans`
 
-### 4. AI Loan Review — Document Intake
+### 4. Document Intake
 
-A human-supervised document intake demo for reviewing fictional loan application documents.
+![Document Intake at 1440×1080](public/screenshots/document-intake-1440x1080.png)
 
-- Fictional application form for income, debt, requested amount, and term
-- Modal document library for selecting a test PDF
-- PDF preview action for reviewing document contents before analysis
-- In-memory multipart upload processing
-- PDF, PNG, and JPEG file-type signature validation
-- Mock document extraction with clean, income-mismatch, and name-mismatch samples
-- Deterministic findings for name/employer mismatch, income variance, pay-period age,
-  net-vs-gross pay, field confidence, and debt-to-income
-- Summary status (`Clear`, `Needs review`, or `Blocked`) with finding count and overall confidence
-- Declared-versus-extracted table, readable field labels, formatted money/dates, and collapsible evidence
-- Server-enforced Loan Officer/Admin permission for Analyze and correction actions
-- Server-generated PDF reports from saved analyses
-- Versioned report storage with document-list filtering, View, and Download
-- Role-aware workflow with Applicant, Loan Officer, Underwriter, Approver, and Admin
-- Server-enforced workflow transitions, ownership, maker-checker, and append-only audit timeline
-- Applicant draft/upload/request-info/resubmit flow
-- Underwriter finding resolution/override and recommendation controls
-- Approver e-signature confirmation with approve/reject/send-back controls
-- Admin rule-threshold, sample-document, and audit-log controls
-- Drag-and-drop document packages with 1–3 PDF files
-- Cross-document name, employer, and income consistency checks
-- SHA-256 duplicate document detection
-- Clickable extracted fields with a side-by-side PDF source viewer
-- Extracted fields, source evidence, confidence levels, and audit trail
-- MongoDB draft and confirmed intake cases with a 24-hour TTL
-- Responsive Material UI interface for desktop and mobile
+**Purpose:** A general-purpose document reader for reviewing structured information from documents. It is not tied to a lending or other industry workflow.
 
-#### Demo role capabilities
+**Features**
 
-Document Intake uses the same selectable demo identities as Loans; the capabilities below apply to this demo.
+- Upload or drag in up to 10 PDF, PNG, JPG, or DOCX files for a batch analysis.
+- Extract PDF/DOCX text locally and use Tesseract.js OCR for image-only PDFs and photos.
+- Detect or manually select invoice, receipt, contract, form, ID, payslip, or other.
+- Review extracted fields and tables with source text, page citations when available, and confidence when scored.
+- Review results in Summary, Fields, Tables, and Full text tabs; edit and confirm field values while retaining originals.
+- Ask questions using exact matching document text; answers include a page citation when the format provides page locations and say when information is not found.
+- Save reusable field templates, export reviewed results as server-generated PDF, JSON, or CSV, and save versioned reports.
+- Browse fictional invoice, receipt, contract, and scanned-form samples.
+- Track monthly processed-page units; delete analyses and saved reports.
 
-- **Applicant (Avery Applicant)** — Saves a draft, uploads documents, submits their own case, and replies to information requests before resubmitting. Internal findings and reports are not available to Applicants.
-- **Loan Officer (Morgan Officer)** — Opens workflow cases, analyzes documents, checks the document checklist, requests information, verifies documents, and forwards cases to underwriting. Can export and save reports.
-- **Underwriter (Uma Underwriter)** — Reviews findings and reports, resolves or overrides findings with a reason, and recommends approval, decline, or approval with conditions.
-- **Approvers (Casey Approver and Jordan Approver)** — Review reports and recommendations, approve or reject with e-signature confirmation, or send a case back to underwriting. Maker-checker rules prevent deciding a case they created, processed, or underwrote.
-- **Admin (Robin Admin)** — Analyzes documents, exports and saves reports, updates rule thresholds and sample-document details, and views the audit log.
+**Planned:** Persistent source-file viewing after a browser session ends, language selection, and verified multi-tenant authentication/isolation.
 
-![Document Intake analysis result](public/screenshots/document-intake-selected.png)
+**How to use:** Open `/document-intake`, upload or choose a sample, select a document type or keep Auto-detect, optionally choose a template or list fields to find, then select **Analyze**. Review and confirm the values and source evidence, export a format or save a versioned report, and find saved reports in the document list.
 
-Open locally: `/document-intake`
+**Supported files and limits:** PDF, PNG, JPG/JPEG, and DOCX; 5 MB per file, up to 10 files per batch, up to 50 pages per PDF, 20 megapixels per image, and 50 MB expanded DOCX archive size. Extracted text is limited to 500,000 characters per document. DOCX layout does not provide reliable physical page numbers.
 
-Test PDF files are stored in `public/document-intake-test-data/`:
+**Setup:** Extraction uses the local `pdfjs-dist`, `mammoth`, `tesseract.js`, and `@napi-rs/canvas` packages. MongoDB is used for reviewed analyses, templates, usage counts, and saved reports. Configure `MONGO_URI` or `MONGODB_URI` as needed and `DOCUMENT_INTAKE_RETENTION_DAYS` to set retention (1–3650 days; default 30). On first OCR use, Tesseract.js may fetch English trained data from its configured model location; uploaded document bytes are processed locally and are not sent to that host.
 
-- `clean.pdf`
-- `income-mismatch.pdf`
-- `name-mismatch.pdf`
+**Data handling:** This build uses one fixed demo tenant and does not provide customer-level tenant isolation or authenticated access; do not use it for confidential or production SaaS data. Upload bytes stay in memory during analysis. Extracted text, fields, and saved reports are stored in MongoDB and expire after the configured retention period; users can delete analyses and reports earlier. MongoDB TTL cleanup is asynchronous. Existing legacy loan-intake records are not migrated or purged automatically and are not exposed by this route. Monthly usage counts are stored for the demo tenant; DOCX contributes one processing unit because physical page count is unavailable. Never place real personal or sensitive documents in the demo.
 
-Select any test PDF from the Document Intake modal. The selected file is sent to the server as an in-memory multipart upload; it is not stored on disk or in MongoDB.
+Sample files are in `public/document-intake-test-data/`: `invoice.pdf`, `receipt.jpg`, `contract.pdf`, and `scanned-form.pdf`.
+
+### 5. Ledger Bridge Migration Demo
+
+![Ledger Bridge at 1440×1080](public/screenshots/migration-tool-1440x1080.png)
+
+A front-end-only demo of migrating sample accounting data from LegacyBooks to CloudLedger.
+
+- Maps source fields to target fields and validates sample records.
+- Simulates migration in dependency order: accounts, customers, then invoices.
+- Choose one of three detailed `.xlsx` reports or upload a workbook to migrate its records.
+- Calculates invoice totals from quantity, unit price, discounts, taxes, fees, and credits using integer centavos; summarizes amounts by record type and category.
+- Shows simulated reconciliation and allows downloading a detailed CSV report.
+- Uses fictional sample data only; no real accounts are connected and no migration backend is configured.
+
+Workbooks must contain a `Migration Data` sheet with columns `Record Type`, `Source ID`, `Name`, `Reference`, `Category`, `Subcategory`, `Department`, `Currency`, `Date`, `Quantity`, `Unit Price (centavos)`, `Discount (centavos)`, `Tax (centavos)`, `Fees (centavos)`, `Credits (centavos)`, and `Reported Amount (centavos)`. Record types are Accounts, Customers, and Invoices; currency must be PHP and amounts are integer centavos. Uploads are limited to 5 MB and 500 records.
+
+Sample files: `public/migration-samples/monthly-sales-report.xlsx`, `project-expense-report.xlsx`, and `quarterly-ledger-report.xlsx`.
+
+Open locally: `/migration-tool`
 
 ## Technology Stack
 
@@ -179,4 +175,4 @@ If MongoDB is unavailable, the existing server starts MongoDB Memory Server and 
 
 ## Deployment
 
-The existing Render configuration builds the Vite frontend and serves it together with the Express API. Static Web Apps configuration preserves SPA routing for `/tables`, `/ecommerce`, `/loans`, and `/document-intake`.
+The existing Render configuration builds the Vite frontend and serves it together with the Express API. Static Web Apps configuration preserves SPA routing for `/tables`, `/ecommerce`, `/loans`, `/document-intake`, and `/migration-tool`.

@@ -1,237 +1,176 @@
 import type {
-  IntakeApplication, IntakeAuditCase, IntakeCase, IntakeDocument, IntakeSample,
-  IntakeSettings, IntakeUser,
+  IntakeAnalysis,
+  IntakeAnswer,
+  IntakeDocumentType,
+  IntakeSample,
+  IntakeTemplate,
+  IntakeUsage,
+  SavedIntakeDocument,
 } from './types'
 
-const DEMO_LOAN_OFFICER_ID = '000000000000000000000002'
-
-async function readJson(response: Response): Promise<unknown> {
+async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    const body = await response.json().catch(() => ({ message: 'Request failed' })) as { message?: string }
-    throw new Error(body.message || 'Request failed')
+    let message = 'Request failed'
+    try {
+      const body = await response.json() as { message?: string }
+      message = body.message || message
+    } catch {
+      message = response.statusText || message
+    }
+    throw new Error(message)
   }
-
-  return response.json()
+  return response.json() as Promise<T>
 }
 
 async function readBlob(response: Response): Promise<Blob> {
   if (!response.ok) {
-    const body = await response.json().catch(() => ({ message: 'Request failed' })) as { message?: string }
-    throw new Error(body.message || 'Request failed')
+    let message = 'Request failed'
+    try {
+      const body = await response.json() as { message?: string }
+      message = body.message || message
+    } catch {
+      message = response.statusText || message
+    }
+    throw new Error(message)
   }
   return response.blob()
 }
 
 export async function fetchIntakeSamples(): Promise<IntakeSample[]> {
-  const response = await fetch('/api/intake/samples')
-  const body = await readJson(response) as { samples: IntakeSample[] }
+  const body = await readJson<{ samples: IntakeSample[] }>(await fetch('/api/intake/samples'))
   return body.samples
 }
 
-export async function fetchIntakeUsers(): Promise<IntakeUser[]> {
-  const response = await fetch('/api/intake/demo-users')
-  return readJson(response) as Promise<IntakeUser[]>
+export async function fetchIntakeTemplates(documentType?: IntakeDocumentType): Promise<IntakeTemplate[]> {
+  const query = documentType ? `?documentType=${encodeURIComponent(documentType)}` : ''
+  const body = await readJson<{ templates: IntakeTemplate[] }>(
+    await fetch(`/api/intake/templates${query}`),
+  )
+  return body.templates
+}
+
+export async function createIntakeTemplate(
+  name: string,
+  documentType: IntakeDocumentType,
+  fields: string[],
+): Promise<IntakeTemplate> {
+  const body = await readJson<{ template: IntakeTemplate }>(await fetch('/api/intake/templates', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, documentType, fields }),
+  }))
+  return body.template
+}
+
+export async function deleteIntakeTemplate(id: string): Promise<void> {
+  const response = await fetch(`/api/intake/templates/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!response.ok) {
+    await readJson<unknown>(response)
+  }
 }
 
 export async function analyzeIntake(
-  application: IntakeApplication,
-  document: File,
-  actorId = DEMO_LOAN_OFFICER_ID,
-): Promise<IntakeCase> {
-  const formData = new FormData()
-  formData.append('application', JSON.stringify(application))
-  formData.append('document', document)
-
-  const response = await fetch('/api/intake/analyze', {
-    method: 'POST',
-    headers: { 'x-loan-user-id': actorId },
-    body: formData,
-  })
-  return readJson(response) as Promise<IntakeCase>
-}
-
-export async function fetchIntakeCase(publicId: string, actorId = DEMO_LOAN_OFFICER_ID): Promise<IntakeCase> {
-  const response = await fetch(`/api/intake/cases/${encodeURIComponent(publicId)}`, {
-    headers: { 'x-loan-user-id': actorId },
-  })
-  return readJson(response) as Promise<IntakeCase>
-}
-
-export async function fetchIntakeCases(actorId = DEMO_LOAN_OFFICER_ID): Promise<IntakeCase[]> {
-  const response = await fetch('/api/intake/cases', {
-    headers: { 'x-loan-user-id': actorId },
-  })
-  return readJson(response) as Promise<IntakeCase[]>
-}
-
-export async function saveIntakeDraft(application: IntakeApplication, actorId: string): Promise<IntakeCase> {
-  const response = await fetch('/api/intake/cases', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-loan-user-id': actorId,
-    },
-    body: JSON.stringify({ application }),
-  })
-  return readJson(response) as Promise<IntakeCase>
-}
-
-export async function uploadIntakeDocument(
-  publicId: string,
-  document: File,
-  actorId: string,
-): Promise<IntakeCase> {
-  const formData = new FormData()
-  formData.append('document', document)
-  const response = await fetch(`/api/intake/cases/${encodeURIComponent(publicId)}/documents`, {
-    method: 'POST',
-    headers: { 'x-loan-user-id': actorId },
-    body: formData,
-  })
-  return readJson(response) as Promise<IntakeCase>
-}
-
-export async function uploadIntakePackage(
-  publicId: string,
   documents: File[],
-  documentTypes: Array<'payslip' | 'identity' | 'bank_statement'>,
-  actorId: string,
-): Promise<IntakeCase> {
+  documentType: 'auto' | IntakeDocumentType,
+  fieldsToFind: string[],
+  templateId = '',
+): Promise<IntakeAnalysis[]> {
   const formData = new FormData()
-  for (const document of documents) {
-    formData.append('documents', document)
-  }
-  formData.append('documentTypes', JSON.stringify(documentTypes))
+  documents.forEach((document) => formData.append('documents', document))
+  formData.append('documentType', documentType)
+  formData.append('fieldsToFind', JSON.stringify(fieldsToFind))
+  if (templateId) formData.append('templateId', templateId)
 
-  const response = await fetch(`/api/intake/cases/${encodeURIComponent(publicId)}/documents`, {
+  const body = await readJson<{ analyses: IntakeAnalysis[] }>(await fetch('/api/intake/analyze', {
     method: 'POST',
-    headers: { 'x-loan-user-id': actorId },
     body: formData,
-  })
-  return readJson(response) as Promise<IntakeCase>
+  }))
+  return body.analyses
 }
 
-export async function performIntakeAction(
-  publicId: string,
-  action: string,
-  actorId: string,
-  reason = '',
-  details: Record<string, unknown> = {},
-): Promise<IntakeCase> {
-  const response = await fetch(`/api/intake/cases/${encodeURIComponent(publicId)}/actions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-loan-user-id': actorId,
+export async function fetchIntakeAnalyses(): Promise<IntakeAnalysis[]> {
+  const body = await readJson<{ analyses: IntakeAnalysis[] }>(await fetch('/api/intake/analyses'))
+  return body.analyses
+}
+
+export async function fetchIntakeAnalysis(id: string): Promise<IntakeAnalysis> {
+  const body = await readJson<{ analysis: IntakeAnalysis }>(
+    await fetch(`/api/intake/analyses/${encodeURIComponent(id)}`),
+  )
+  return body.analysis
+}
+
+export async function updateIntakeAnalysis(
+  id: string,
+  version: number,
+  corrections: Array<{ index: number; value: string }>,
+  documentType?: 'auto' | IntakeDocumentType,
+): Promise<IntakeAnalysis> {
+  const body = await readJson<{ analysis: IntakeAnalysis }>(
+    await fetch(`/api/intake/analyses/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, corrections, documentType }),
+    }),
+  )
+  return body.analysis
+}
+
+export async function askIntakeQuestion(id: string, question: string): Promise<IntakeAnswer> {
+  return readJson<IntakeAnswer>(await fetch(
+    `/api/intake/analyses/${encodeURIComponent(id)}/questions`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
     },
-    body: JSON.stringify({ action, reason, details }),
-  })
-  return readJson(response) as Promise<IntakeCase>
+  ))
 }
 
-export async function patchIntakeCase(
-  publicId: string,
-  corrections: Record<string, unknown>,
-  confirm = false,
-  actorId = DEMO_LOAN_OFFICER_ID,
-): Promise<IntakeCase> {
-  const response = await fetch(`/api/intake/cases/${encodeURIComponent(publicId)}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-loan-user-id': actorId,
-    },
-    body: JSON.stringify({ corrections, confirm }),
-  })
-  return readJson(response) as Promise<IntakeCase>
+export async function exportIntakeAnalysis(
+  id: string,
+  format: 'pdf' | 'json' | 'csv',
+): Promise<Blob> {
+  return readBlob(await fetch(
+    `/api/intake/analyses/${encodeURIComponent(id)}/export/${format}`,
+  ))
 }
 
-export async function exportIntakeReport(publicId: string, actorId = DEMO_LOAN_OFFICER_ID): Promise<Blob> {
-  const response = await fetch(`/api/intake/cases/${encodeURIComponent(publicId)}/report/download`, {
-    headers: { 'x-loan-user-id': actorId },
-  })
-  return readBlob(response)
+export async function saveIntakeAnalysis(
+  id: string,
+  format: 'pdf' | 'json' | 'csv' = 'pdf',
+): Promise<SavedIntakeDocument> {
+  const body = await readJson<{ document: SavedIntakeDocument }>(
+    await fetch(`/api/intake/analyses/${encodeURIComponent(id)}/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format }),
+    }),
+  )
+  return body.document
 }
 
-export async function saveIntakeReport(publicId: string, actorId = DEMO_LOAN_OFFICER_ID): Promise<IntakeDocument> {
-  const response = await fetch(`/api/intake/cases/${encodeURIComponent(publicId)}/report/save`, {
-    method: 'POST',
-    headers: { 'x-loan-user-id': actorId },
-  })
-  return readJson(response) as Promise<IntakeDocument>
-}
-
-export async function fetchIntakeDocuments(
-  type: 'all' | 'report' = 'all',
-  actorId = DEMO_LOAN_OFFICER_ID,
-): Promise<IntakeDocument[]> {
-  const response = await fetch(`/api/intake/documents?type=${encodeURIComponent(type)}`, {
-    headers: { 'x-loan-user-id': actorId },
-  })
-  const body = await readJson(response) as { documents: IntakeDocument[] }
+export async function fetchIntakeDocuments(): Promise<SavedIntakeDocument[]> {
+  const body = await readJson<{ documents: SavedIntakeDocument[] }>(
+    await fetch('/api/intake/documents'),
+  )
   return body.documents
 }
 
-export async function fetchIntakeDocument(publicId: string, actorId = DEMO_LOAN_OFFICER_ID): Promise<Blob> {
-  const response = await fetch(`/api/intake/documents/${encodeURIComponent(publicId)}/download`, {
-    headers: { 'x-loan-user-id': actorId },
-  })
-  return readBlob(response)
+export async function downloadIntakeDocument(id: string): Promise<Blob> {
+  return readBlob(await fetch(`/api/intake/documents/${encodeURIComponent(id)}/download`))
 }
 
-export async function fetchIntakeSettings(actorId: string): Promise<{ settings: IntakeSettings; version: number }> {
-  const response = await fetch('/api/intake/admin/settings', {
-    headers: { 'x-loan-user-id': actorId },
-  })
-  return readJson(response) as Promise<{ settings: IntakeSettings; version: number }>
+export async function deleteIntakeDocument(id: string): Promise<void> {
+  const response = await fetch(`/api/intake/documents/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!response.ok) await readJson<unknown>(response)
 }
 
-export async function updateIntakeSettings(
-  settings: IntakeSettings,
-  version: number,
-  actorId: string,
-): Promise<{ settings: IntakeSettings; version: number }> {
-  const response = await fetch('/api/intake/admin/settings', {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-loan-user-id': actorId,
-    },
-    body: JSON.stringify({ settings, version }),
-  })
-  return readJson(response) as Promise<{ settings: IntakeSettings; version: number }>
+export async function deleteIntakeAnalysis(id: string): Promise<void> {
+  const response = await fetch(`/api/intake/analyses/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!response.ok) await readJson<unknown>(response)
 }
 
-export async function fetchIntakeAudit(actorId: string): Promise<IntakeAuditCase[]> {
-  const response = await fetch('/api/intake/admin/audit', {
-    headers: { 'x-loan-user-id': actorId },
-  })
-  const body = await readJson(response) as { cases: IntakeAuditCase[] }
-  return body.cases
-}
-
-export async function fetchIntakeAdminSamples(actorId: string): Promise<IntakeSample[]> {
-  const response = await fetch('/api/intake/admin/sample-documents', {
-    headers: { 'x-loan-user-id': actorId },
-  })
-  const body = await readJson(response) as { samples: IntakeSample[] }
-  return body.samples
-}
-
-export async function updateIntakeAdminSample(
-  id: string,
-  name: string,
-  description: string,
-  actorId: string,
-): Promise<IntakeSample> {
-  const response = await fetch(`/api/intake/admin/sample-documents/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-loan-user-id': actorId,
-    },
-    body: JSON.stringify({ name, description }),
-  })
-  const body = await readJson(response) as { sample: IntakeSample }
-  return body.sample
+export async function fetchIntakeUsage(): Promise<IntakeUsage> {
+  return readJson<IntakeUsage>(await fetch('/api/intake/usage'))
 }

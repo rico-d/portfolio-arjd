@@ -1,746 +1,461 @@
-const crypto = require('crypto')
+const crypto = require('node:crypto')
 const express = require('express')
 const multer = require('multer')
-const IntakeCase = require('../models/IntakeCase')
-const IntakeDocument = require('../models/IntakeDocument')
-const { extractDocuments, sampleSets, inferSampleId } = require('../services/intake/extractDocuments')
-const { INTAKE_RULE_CONFIG, evaluateIntake } = require('../services/intake/rules')
+const DocumentAnalysis = require('../models/DocumentAnalysis')
+const IntakeReport = require('../models/IntakeReport')
+const IntakeTemplate = require('../models/IntakeTemplate')
+const IntakeUsage = require('../models/IntakeUsage')
 const {
-  DEMO_INTAKE_USERS,
-  requireIntakeActor,
-  requireIntakeAnalyzer,
-  requireIntakeReportViewer,
-} = require('../services/intake/permissions')
-const { planIntakeTransition } = require('../domain/intakeWorkflow')
-const { sanitizeIntakeCase } = require('../services/intake/workflowResponse')
-const { createIntakeReport, nextReportVersion, reportName } = require('../services/intake/report')
-const { extractPackage, findDuplicateHashes, hashDocument } = require('../services/intake/packageDocuments')
+  DOCUMENT_TYPES,
+  DocumentProcessingError,
+  createLocalDocumentProvider,
+} = require('../services/intake/documentProvider')
+const { answerQuestion } = require('../services/intake/questionAnswer')
+const { createIntakeExport } = require('../services/intake/report')
+const { SINGLE_TENANT_ID, scopeTenant } = require('../services/intake/tenant')
 
 const router = express.Router()
+const MAX_BATCH_FILES = 10
+const MAX_FIELDS_TO_FIND = 30
+const DEFAULT_RETENTION_DAYS = 30
+const RETENTION_DAYS = parseRetentionDays(process.env.DOCUMENT_INTAKE_RETENTION_DAYS)
+const documentProvider = createLocalDocumentProvider()
+
+const samples = Object.freeze([
+  {
+    id: 'invoice',
+    name: 'Sample invoice',
+    description: 'A fictional invoice with line items and totals.',
+    documentType: 'invoice',
+    fileName: 'invoice.pdf',
+    mediaType: 'application/pdf',
+  },
+  {
+    id: 'receipt',
+    name: 'Sample receipt',
+    description: 'A fictional purchase receipt image.',
+    documentType: 'receipt',
+    fileName: 'receipt.jpg',
+    mediaType: 'image/jpeg',
+  },
+  {
+    id: 'contract',
+    name: 'Sample contract',
+    description: 'A fictional service agreement.',
+    documentType: 'contract',
+    fileName: 'contract.pdf',
+    mediaType: 'application/pdf',
+  },
+  {
+    id: 'scanned-form',
+    name: 'Scanned form',
+    description: 'A fictional scanned form for OCR testing.',
+    documentType: 'form',
+    fileName: 'scanned-form.pdf',
+    mediaType: 'application/pdf',
+  },
+].map((sample) => ({
+  ...sample,
+  fileUrl: `/document-intake-test-data/${sample.fileName}`,
+})))
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024, files: 3 },
+  limits: { fileSize: 5 * 1024 * 1024, files: MAX_BATCH_FILES },
 })
 
-let intakeSettings = {
-  ...INTAKE_RULE_CONFIG,
-  ruleVersion: 'intake-v2-phase3-v1',
-}
-let settingsVersion = 1
-const settingsAudit = []
-let intakeSampleDocuments = sampleSets.map((sample) => ({ ...sample }))
-
-function validateSignature(buffer) {
-  if (!buffer || buffer.length < 4) return false
-  if (buffer.subarray(0, 4).toString('ascii') === '%PDF') return true
-  if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return true
-  if (buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return true
-  return false
-}
-
-function validateApplication(application) {
-  if (!application || typeof application !== 'object') return 'Application data is required'
-  if (!application.fullName?.trim()) return 'Full name is required'
-  if (!application.employer?.trim()) return 'Employer is required'
-
-  const numbers = [
-    application.declaredMonthlyIncome,
-    application.declaredMonthlyDebtPayments,
-    application.requestedAmount,
-    application.termMonths,
-  ]
-  if (numbers.some((value) => !Number.isFinite(Number(value)))) return 'All application amounts and terms must be valid numbers'
-  if (Number(application.declaredMonthlyIncome) < 0) return 'Declared monthly income cannot be negative'
-  if (Number(application.declaredMonthlyDebtPayments) < 0) return 'Declared monthly debt payments cannot be negative'
-  if (Number(application.requestedAmount) <= 0) return 'Requested amount must be positive'
-  if (!Number.isSafeInteger(Number(application.termMonths)) || Number(application.termMonths) <= 0) return 'Term must be a positive whole number'
-  return null
-}
-
-function normalizedApplication(application) {
-  return {
-    fullName: application.fullName.trim(),
-    employer: application.employer.trim(),
-    declaredMonthlyIncome: Number(application.declaredMonthlyIncome),
-    declaredMonthlyDebtPayments: Number(application.declaredMonthlyDebtPayments),
-    requestedAmount: Number(application.requestedAmount),
-    termMonths: Number(application.termMonths),
+function parseRetentionDays(value) {
+  if (value === undefined || value === '') return DEFAULT_RETENTION_DAYS
+  const days = Number(value)
+  if (!Number.isSafeInteger(days) || days < 1 || days > 3650) {
+    throw new Error('DOCUMENT_INTAKE_RETENTION_DAYS must be a whole number from 1 to 3650.')
   }
+  return days
 }
 
-function emptyExtraction() {
-  const fieldNames = [
-    'employeeName', 'employer', 'payPeriod', 'grossPay', 'netPay', 'payFrequency',
-    'accountHolderName', 'statementPeriod', 'salaryDeposits', 'recurringDebtPayments',
-  ]
-  return Object.fromEntries(fieldNames.map((fieldName) => [
-    fieldName,
-    {
+function asyncRoute(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
+}
+
+function httpError(status, message) {
+  const error = new Error(message)
+  error.status = status
+  return error
+}
+
+function parseStringArray(value, label, maxCount = MAX_FIELDS_TO_FIND) {
+  if (value === undefined || value === null || value === '') return []
+  let parsed = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw httpError(400, `${label} must be valid JSON.`)
+    }
+  }
+  if (!Array.isArray(parsed) || parsed.length > maxCount) {
+    throw httpError(400, `${label} must be a list of at most ${maxCount} values.`)
+  }
+
+  const normalized = parsed.map((item) => (typeof item === 'string' ? item.trim() : ''))
+  if (normalized.some((item) => !item || item.length > 80)) {
+    throw httpError(400, `${label} values must contain 1 to 80 characters.`)
+  }
+  return [...new Set(normalized)]
+}
+
+function normalizeDocumentType(value) {
+  if (value === undefined || value === '' || value === 'auto') return 'auto'
+  if (!DOCUMENT_TYPES.includes(value)) {
+    throw httpError(400, 'Choose a supported document type or use Auto-detect.')
+  }
+  return value
+}
+
+function normalizeAnalysis(analysis, fieldsToFind, templateId) {
+  const fields = analysis.fields.map((field) => ({
+    ...field,
+    originalValue: field.value,
+    confirmed: false,
+  }))
+  const existingLabels = new Set(fields.map((field) => field.label.trim().toLowerCase()))
+  for (const label of fieldsToFind) {
+    if (existingLabels.has(label.toLowerCase())) continue
+    fields.push({
+      label,
       value: null,
       originalValue: null,
-      confidence: 0,
-      sourceDoc: 'draft',
-      evidence: '',
-    },
-  ]))
-}
+      confidence: null,
+      sourcePage: null,
+      sourceText: '',
+      confirmed: false,
+    })
+  }
 
-function makeDocumentChecklist(incomeComplete = false) {
-  return [
-    { key: 'income', label: 'Income evidence', required: true, complete: incomeComplete },
-    { key: 'identity', label: 'Identity document', required: false, complete: false },
-    { key: 'debt', label: 'Debt statement', required: false, complete: false },
-  ]
-}
-
-function auditEntry(actor, action, from, to, reason = '', changes = {}, before = null, after = null) {
   return {
-    at: new Date(),
-    actor: `${actor.name} (${actor.role})`,
-    actorId: actor.id,
-    actorName: actor.name,
-    role: actor.role,
-    action,
-    from,
-    to,
-    reason,
-    before,
-    after,
-    model: 'mock',
-    promptVersion: intakeSettings.ruleVersion,
-    changes,
+    ...analysis,
+    detectedDocumentType: analysis.documentType,
+    documentType: analysis.documentType,
+    fields,
+    fieldsToFind,
+    templateId,
   }
 }
 
-function documentResponse(document) {
-  const result = document.toObject()
-  delete result.pdfBuffer
+function serializeDocument(document) {
+  const result = document.toObject ? document.toObject() : document
+  delete result.content
+  delete result.tenantId
   return result
 }
 
-function sendPdf(res, pdfBuffer, name, disposition = 'inline') {
-  res.setHeader('Content-Type', 'application/pdf')
-  res.setHeader('Content-Disposition', `${disposition}; filename="${name}"`)
-  res.setHeader('Content-Length', pdfBuffer.length)
-  res.end(pdfBuffer)
+function serializeAnalysis(analysis) {
+  const result = analysis.toObject ? analysis.toObject() : analysis
+  delete result.tenantId
+  delete result.audit
+  return result
 }
 
-function settingsResponse() {
-  return {
-    settings: { ...intakeSettings },
-    version: settingsVersion,
-    audit: settingsAudit,
-  }
+function serializeTemplate(template) {
+  const result = template.toObject ? template.toObject() : template
+  delete result.tenantId
+  return result
 }
 
-function parseDocumentTypes(body) {
-  if (!body?.documentTypes) return []
-  try {
-    const parsed = typeof body.documentTypes === 'string'
-      ? JSON.parse(body.documentTypes)
-      : body.documentTypes
-    return Array.isArray(parsed) ? parsed : []
-  } catch (error) {
-    throw new Error(`Invalid document types: ${error.message}`)
-  }
+function safeReportName(analysis, format, version = null) {
+  const base = analysis.fileName.replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]+/gi, '-').slice(0, 80) || 'document'
+  const suffix = version === null ? '' : `-review-v${version}`
+  return `${base}${suffix}.${format}`
 }
 
-function normalizeDocumentTypes(types, count) {
-  const supportedTypes = new Set(['payslip', 'identity', 'bank_statement'])
-  if (types.length !== count || types.some((type) => !supportedTypes.has(type))) return null
-  return types
+function retentionExpiry(from = new Date()) {
+  return new Date(from.getTime() + RETENTION_DAYS * 24 * 60 * 60 * 1000)
 }
 
-function validateSettings(body) {
-  const settings = body?.settings
-  if (!settings || typeof settings !== 'object') return { ok: false, message: 'Settings are required' }
-
-  const numericKeys = [
-    'incomeMismatchThreshold',
-    'stalePayPeriodDays',
-    'minimumConfidence',
-    'dtiThreshold',
-    'annualInterestRate',
-  ]
-  for (const key of numericKeys) {
-    if (!Number.isFinite(Number(settings[key]))) {
-      return { ok: false, message: `${key} must be a valid number` }
-    }
-  }
-  if (Number(settings.incomeMismatchThreshold) < 0 || Number(settings.incomeMismatchThreshold) > 1) {
-    return { ok: false, message: 'Income mismatch threshold must be between 0 and 1' }
-  }
-  if (!Number.isSafeInteger(Number(settings.stalePayPeriodDays)) || Number(settings.stalePayPeriodDays) < 0) {
-    return { ok: false, message: 'Stale pay period days must be a positive whole number' }
-  }
-  if (Number(settings.minimumConfidence) < 0 || Number(settings.minimumConfidence) > 1) {
-    return { ok: false, message: 'Minimum confidence must be between 0 and 1' }
-  }
-  if (Number(settings.dtiThreshold) < 0 || Number(settings.dtiThreshold) > 1) {
-    return { ok: false, message: 'DTI threshold must be between 0 and 1' }
-  }
-  if (Number(settings.annualInterestRate) < 0 || Number(settings.annualInterestRate) > 1) {
-    return { ok: false, message: 'Annual interest rate must be between 0 and 1' }
-  }
-
-  return {
-    ok: true,
-    settings: {
-      incomeMismatchThreshold: Number(settings.incomeMismatchThreshold),
-      stalePayPeriodDays: Number(settings.stalePayPeriodDays),
-      minimumConfidence: Number(settings.minimumConfidence),
-      dtiThreshold: Number(settings.dtiThreshold),
-      annualInterestRate: Number(settings.annualInterestRate),
-    },
-  }
+function monthKey(date = new Date()) {
+  return date.toISOString().slice(0, 7)
 }
 
-router.get('/demo-users', (_req, res) => {
-  res.json(DEMO_INTAKE_USERS)
-})
+function documentTypeWithOverride(result, requestedType) {
+  return requestedType === 'auto'
+    ? result.documentType
+    : requestedType
+}
+
+function normalizeTemplateFields(fields) {
+  const normalized = parseStringArray(fields, 'Template fields')
+  if (normalized.length === 0) throw httpError(400, 'At least one template field is required.')
+  return normalized
+}
 
 router.get('/samples', (_req, res) => {
-  res.json({ samples: intakeSampleDocuments })
+  res.json({ samples })
 })
 
-router.get('/admin/settings', requireIntakeActor, (req, res) => {
-  if (req.intakeActor.role !== 'Admin') return res.status(403).json({ message: 'Only Admin can view intake settings' })
-  res.json(settingsResponse())
-})
+router.get('/templates', asyncRoute(async (req, res) => {
+  const documentType = req.query.documentType
+  const query = documentType && DOCUMENT_TYPES.includes(documentType)
+    ? scopeTenant({ documentType })
+    : scopeTenant()
+  const templates = await IntakeTemplate.find(query).sort({ documentType: 1, name: 1 }).lean()
+  res.json({ templates: templates.map(serializeTemplate) })
+}))
 
-router.patch('/admin/settings', requireIntakeActor, (req, res) => {
-  if (req.intakeActor.role !== 'Admin') return res.status(403).json({ message: 'Only Admin can update intake settings' })
+router.post('/templates', asyncRoute(async (req, res) => {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
+  const documentType = req.body?.documentType
+  if (!name || name.length > 80) throw httpError(400, 'Template name must contain 1 to 80 characters.')
+  if (!DOCUMENT_TYPES.includes(documentType)) throw httpError(400, 'Choose a supported template document type.')
 
-  const version = req.body?.version
-  if (!Number.isSafeInteger(version) || version < 1) {
-    return res.status(400).json({ message: 'A valid settings version is required' })
-  }
-  if (version !== settingsVersion) {
-    return res.status(409).json({ message: 'Intake settings have changed; reload and retry' })
-  }
-
-  const validation = validateSettings(req.body)
-  if (!validation.ok) return res.status(400).json({ message: validation.message })
-
-  const previous = { ...intakeSettings }
-  settingsVersion += 1
-  intakeSettings = {
-    ...validation.settings,
-    ruleVersion: `intake-v2-phase3-v${settingsVersion}`,
-  }
-  settingsAudit.push({
-    actorId: req.intakeActor.id,
-    actorName: req.intakeActor.name,
-    role: req.intakeActor.role,
-    action: 'updateSettings',
-    before: previous,
-    after: intakeSettings,
-    at: new Date().toISOString(),
+  const template = await IntakeTemplate.create({
+    tenantId: SINGLE_TENANT_ID,
+    name,
+    documentType,
+    fields: normalizeTemplateFields(req.body?.fields),
   })
-  res.json(settingsResponse())
-})
+  res.status(201).json({ template: serializeTemplate(template) })
+}))
 
-router.get('/admin/sample-documents', requireIntakeActor, (req, res) => {
-  if (req.intakeActor.role !== 'Admin') return res.status(403).json({ message: 'Only Admin can manage sample documents' })
-  res.json({ samples: intakeSampleDocuments })
-})
+router.delete('/templates/:id', asyncRoute(async (req, res) => {
+  if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw httpError(404, 'Template not found.')
+  const template = await IntakeTemplate.findOneAndDelete(scopeTenant({ _id: req.params.id }))
+  if (!template) throw httpError(404, 'Template not found.')
+  res.status(204).end()
+}))
 
-router.patch('/admin/sample-documents/:id', requireIntakeActor, (req, res) => {
-  if (req.intakeActor.role !== 'Admin') return res.status(403).json({ message: 'Only Admin can manage sample documents' })
+router.get('/usage', asyncRoute(async (_req, res) => {
+  const usage = await IntakeUsage.findOne(scopeTenant({ month: monthKey() })).lean()
+  res.json({
+    month: monthKey(),
+    pagesProcessed: usage?.pagesProcessed || 0,
+    documentsProcessed: usage?.documentsProcessed || 0,
+    retentionDays: RETENTION_DAYS,
+  })
+}))
 
-  const sample = intakeSampleDocuments.find((item) => item.id === req.params.id)
-  if (!sample) return res.status(404).json({ message: 'Sample document not found' })
+router.get('/analyses', asyncRoute(async (_req, res) => {
+  const analyses = await DocumentAnalysis.find(scopeTenant())
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .select('publicId fileName mediaType sizeBytes documentType pageCount fields version createdAt expiresAt')
+    .lean()
+  res.json({ analyses })
+}))
 
-  const name = req.body?.name
-  const description = req.body?.description
-  if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ message: 'A sample name is required' })
-  if (typeof description !== 'string' || !description.trim()) return res.status(400).json({ message: 'A sample description is required' })
+router.post('/analyze', upload.array('documents', MAX_BATCH_FILES), asyncRoute(async (req, res) => {
+  if (!req.files?.length) throw httpError(400, 'Choose at least one document to analyze.')
+  const requestedType = normalizeDocumentType(req.body?.documentType)
+  const templateId = typeof req.body?.templateId === 'string' ? req.body.templateId.trim() : ''
+  let fieldsToFind = parseStringArray(req.body?.fieldsToFind, 'Fields to find')
+  let template = null
 
-  sample.name = name.trim()
-  sample.description = description.trim()
-  res.json({ sample })
-})
-
-router.get('/admin/audit', requireIntakeActor, async (req, res) => {
-  if (req.intakeActor.role !== 'Admin') return res.status(403).json({ message: 'Only Admin can view intake audit' })
-  try {
-    const cases = await IntakeCase.find()
-      .select('publicId audit')
-      .sort({ createdAt: -1 })
-      .lean()
-    res.json({ cases })
-  } catch (error) {
-    console.error('Unable to load intake audit:', error.message)
-    res.status(500).json({ message: 'Unable to load intake audit' })
-  }
-})
-
-router.get('/cases', requireIntakeActor, async (req, res) => {
-  try {
-    const query = req.intakeActor.role === 'Applicant'
-      ? { ownerId: req.intakeActor.id }
-      : {}
-    const cases = await IntakeCase.find(query).sort({ createdAt: -1 })
-    res.json(cases.map((intakeCase) => sanitizeIntakeCase(intakeCase, req.intakeActor)))
-  } catch (error) {
-    console.error('Unable to load intake cases:', error.message)
-    res.status(500).json({ message: 'Unable to load intake cases' })
-  }
-})
-
-router.post('/cases', requireIntakeActor, async (req, res) => {
-  if (req.intakeActor.role !== 'Applicant') {
-    return res.status(403).json({ message: 'Only an Applicant can save a draft' })
+  if (templateId) {
+    if (!/^[a-f\d]{24}$/i.test(templateId)) throw httpError(404, 'Template not found.')
+    template = await IntakeTemplate.findOne(scopeTenant({ _id: templateId })).lean()
+    if (!template) throw httpError(404, 'Template not found.')
+    fieldsToFind = [...new Set([...template.fields, ...fieldsToFind])].slice(0, MAX_FIELDS_TO_FIND)
   }
 
-  const validationError = validateApplication(req.body?.application)
-  if (validationError) return res.status(400).json({ message: validationError })
-
-  const application = normalizedApplication(req.body.application)
-  const now = new Date()
-  try {
-    const intakeCase = await IntakeCase.create({
-      publicId: crypto.randomUUID(),
-      status: 'Draft',
-      ownerId: req.intakeActor.id,
-      ownerName: req.intakeActor.name,
-      createdById: req.intakeActor.id,
-      createdByName: req.intakeActor.name,
-      version: 1,
-      application,
-      extracted: emptyExtraction(),
-      summary: { status: 'Blocked', findingCount: 0, overallConfidence: 0 },
-      findings: [],
-      comparisons: [],
-      ruleVersion: intakeSettings.ruleVersion,
-      documentChecklist: makeDocumentChecklist(false),
-      sourceFileName: '',
-      flags: [],
-      audit: [auditEntry(req.intakeActor, 'saveDraft', 'Draft', 'Draft', '', {}, null, null)],
-      createdAt: now,
-    })
-    res.status(201).json(sanitizeIntakeCase(intakeCase, req.intakeActor))
-  } catch (error) {
-    console.error('Unable to save intake draft:', error.message)
-    res.status(500).json({ message: 'Unable to save the intake draft' })
-  }
-})
-
-router.post('/analyze', requireIntakeAnalyzer, upload.single('document'), async (req, res) => {
-  if (!req.file) return res.status(400).json({ message: 'A PDF, PNG, or JPEG document is required' })
-  if (!validateSignature(req.file.buffer)) return res.status(400).json({ message: 'The uploaded file type is not supported' })
-
-  let application
-  try {
-    application = typeof req.body.application === 'string'
-      ? JSON.parse(req.body.application)
-      : req.body.application
-  } catch (error) {
-    console.error('Unable to parse intake application:', error.message)
-    return res.status(400).json({ message: 'Invalid application data' })
-  }
-
-  const validationError = validateApplication(application)
-  if (validationError) return res.status(400).json({ message: validationError })
-
-  const normalized = normalizedApplication(application)
-
-  try {
-    const sampleId = inferSampleId(req.file.originalname)
-    const extracted = await extractDocuments({
-      application: normalized,
-      sampleId,
-      sourceFileName: req.file.originalname,
-    })
-    const evaluation = evaluateIntake({ application: normalized, extracted, config: intakeSettings })
-    const now = new Date()
-    const intakeCase = await IntakeCase.create({
-      publicId: crypto.randomUUID(),
-      status: 'Draft',
-      ownerId: req.intakeActor.id,
-      ownerName: req.intakeActor.name,
-      createdById: req.intakeActor.id,
-      createdByName: req.intakeActor.name,
-      version: 1,
-      application: normalized,
-      extracted,
-      summary: evaluation.summary,
-      findings: evaluation.findings,
-      comparisons: evaluation.comparisons,
-      ruleVersion: evaluation.ruleVersion,
-      sourceFileName: req.file.originalname,
-      documentChecklist: makeDocumentChecklist(true),
-      flags: evaluation.findings.map(({ code, severity, message }) => ({ code, severity, message })),
-      audit: [auditEntry(req.intakeActor, 'analyze', 'Draft', 'Draft', '', { uploadedFileName: req.file.originalname })],
-      createdAt: now,
-    })
-
-    res.status(201).json(intakeCase)
-  } catch (error) {
-    if (error?.message === 'Reports cannot be used as analysis input') {
-      return res.status(400).json({ message: error.message })
-    }
-    console.error('Unable to analyze intake document:', error.message)
-    res.status(500).json({ message: 'Unable to analyze the document' })
-  }
-})
-
-router.get('/cases/:id/report/download', requireIntakeReportViewer, async (req, res) => {
-  try {
-    const intakeCase = await IntakeCase.findOne({ publicId: req.params.id })
-    if (!intakeCase) return res.status(404).json({ message: 'Intake case not found' })
-
-    const pdfBuffer = await createIntakeReport({
-      intakeCase,
-      actor: req.intakeActor,
-    })
-    sendPdf(res, pdfBuffer, reportName(intakeCase.publicId, 0), 'attachment')
-  } catch (error) {
-    console.error('Unable to generate intake report:', error.message)
-    res.status(500).json({ message: 'Unable to generate the intake report' })
-  }
-})
-
-router.post('/cases/:id/report/save', requireIntakeAnalyzer, async (req, res) => {
-  try {
-    const intakeCase = await IntakeCase.findOne({ publicId: req.params.id })
-    if (!intakeCase) return res.status(404).json({ message: 'Intake case not found' })
-
-    const existingVersions = await IntakeDocument.find({ applicationId: intakeCase.publicId })
-      .select('version')
-      .lean()
-    const version = nextReportVersion(existingVersions.map((document) => document.version))
-    const name = reportName(intakeCase.publicId, version)
-    const pdfBuffer = await createIntakeReport({
-      intakeCase,
-      actor: req.intakeActor,
-    })
-
-    const document = await IntakeDocument.create({
-      publicId: crypto.randomUUID(),
-      applicationId: intakeCase.publicId,
-      type: 'report',
-      name,
-      version,
-      creator: {
-        id: req.intakeActor.id,
-        name: req.intakeActor.name,
-        role: req.intakeActor.role,
-      },
-      sourceFileName: intakeCase.sourceFileName || 'Unknown source file',
-      ruleVersion: intakeCase.ruleVersion,
-      pdfBuffer,
-    })
-
-    res.status(201).json(documentResponse(document))
-  } catch (error) {
-    if (error?.code === 11000) {
-      return res.status(409).json({ message: 'The report version already exists. Retry to create a new version.' })
-    }
-    console.error('Unable to save intake report:', error.message)
-    res.status(500).json({ message: 'Unable to save the intake report' })
-  }
-})
-
-router.get('/documents', requireIntakeReportViewer, async (req, res) => {
-  try {
-    const type = req.query.type
-    if (type && type !== 'all' && type !== 'report') {
-      return res.status(400).json({ message: 'Unsupported document type' })
-    }
-
-    const query = type && type !== 'all' ? { type } : {}
-    const documents = await IntakeDocument.find(query)
-      .select('-pdfBuffer')
-      .sort({ createdAt: -1 })
-      .lean()
-    res.json({ documents })
-  } catch (error) {
-    console.error('Unable to load document list:', error.message)
-    res.status(500).json({ message: 'Unable to load the document list' })
-  }
-})
-
-router.get('/documents/:id/download', requireIntakeReportViewer, async (req, res) => {
-  try {
-    const document = await IntakeDocument.findOne({ publicId: req.params.id })
-      .select('+pdfBuffer')
-    if (!document) return res.status(404).json({ message: 'Document not found' })
-
-    sendPdf(res, document.pdfBuffer, document.name, 'attachment')
-  } catch (error) {
-    console.error('Unable to download intake document:', error.message)
-    res.status(500).json({ message: 'Unable to download the document' })
-  }
-})
-
-router.get('/cases/:id', requireIntakeActor, async (req, res) => {
-  try {
-    const intakeCase = await IntakeCase.findOne({ publicId: req.params.id })
-    if (!intakeCase) return res.status(404).json({ message: 'Intake case not found' })
-    if (req.intakeActor.role === 'Applicant' && intakeCase.ownerId !== req.intakeActor.id) {
-      return res.status(403).json({ message: 'Applicants can only view their own applications' })
-    }
-    res.json(sanitizeIntakeCase(intakeCase, req.intakeActor))
-  } catch (error) {
-    console.error('Unable to load intake case:', error.message)
-    res.status(500).json({ message: 'Unable to load the intake case' })
-  }
-})
-
-router.patch('/cases/:id', requireIntakeAnalyzer, async (req, res) => {
-  try {
-    const intakeCase = await IntakeCase.findOne({ publicId: req.params.id })
-    if (!intakeCase) return res.status(404).json({ message: 'Intake case not found' })
-
-    const changes = req.body.corrections && typeof req.body.corrections === 'object'
-      ? req.body.corrections
-      : {}
-
-    for (const [fieldName, value] of Object.entries(changes)) {
-      if (!intakeCase.extracted[fieldName]) continue
-      intakeCase.extracted[fieldName].value = value
-    }
-
-    if (req.body.confirm === true) {
-      intakeCase.status = 'Submitted'
-    }
-
-    const evaluation = evaluateIntake({
-      application: intakeCase.application,
-      extracted: intakeCase.extracted,
-      config: intakeSettings,
-    })
-    intakeCase.summary = evaluation.summary
-    intakeCase.findings = evaluation.findings
-    intakeCase.comparisons = evaluation.comparisons
-    intakeCase.ruleVersion = evaluation.ruleVersion
-    intakeCase.flags = evaluation.findings.map(({ code, severity, message }) => ({ code, severity, message }))
-    intakeCase.version += 1
-    intakeCase.audit.push(auditEntry(
-      req.intakeActor,
-      req.body.confirm === true ? 'confirm' : 'correct',
-      intakeCase.status,
-      intakeCase.status,
-      '',
-      changes,
-    ))
-
-    await intakeCase.save()
-    res.json(intakeCase)
-  } catch (error) {
-    console.error('Unable to save intake case:', error.message)
-    res.status(500).json({ message: 'Unable to save the intake case' })
-  }
-})
-
-router.post('/cases/:id/documents', requireIntakeActor, upload.array('documents', 3), async (req, res) => {
-  if (req.intakeActor.role !== 'Applicant') {
-    return res.status(403).json({ message: 'Only an Applicant can upload documents' })
-  }
-  if (!req.files || req.files.length === 0) {
-    return res.status(400).json({ message: 'A PDF, PNG, or JPEG document is required' })
-  }
-  if (req.files.some((file) => !validateSignature(file.buffer))) {
-    return res.status(400).json({ message: 'One or more uploaded file types are not supported' })
-  }
-
-  try {
-    const intakeCase = await IntakeCase.findOne({ publicId: req.params.id })
-    if (!intakeCase) return res.status(404).json({ message: 'Intake case not found' })
-    if (intakeCase.ownerId !== req.intakeActor.id) {
-      return res.status(403).json({ message: 'Applicants can only upload to their own applications' })
-    }
-    if (!['Draft', 'ReturnedForInfo'].includes(intakeCase.status)) {
-      return res.status(409).json({ message: 'Documents cannot be uploaded in this state' })
-    }
-
-    let documentTypes
-    try {
-      documentTypes = normalizeDocumentTypes(parseDocumentTypes(req.body), req.files.length)
-    } catch (error) {
-      return res.status(400).json({ message: error.message })
-    }
-    if (!documentTypes) {
-      return res.status(400).json({ message: 'Document types must match the uploaded documents' })
-    }
-    const packageDocuments = req.files.map((file, index) => ({
-      fileName: file.originalname,
-      documentType: documentTypes[index],
-      hash: hashDocument(file.buffer),
-      size: file.size,
-      uploadedAt: new Date(),
-    }))
-
-    const requestDuplicates = findDuplicateHashes(req.files.map((file) => ({
-      fileName: file.originalname,
+  const extracted = []
+  for (const file of req.files) {
+    const result = await documentProvider.extract({
       buffer: file.buffer,
-    })))
-    if (requestDuplicates.length > 0) {
-      return res.status(409).json({
-        message: `Duplicate document detected: ${requestDuplicates[0].fileName}`,
-        duplicates: requestDuplicates,
-      })
-    }
-
-    const hashes = packageDocuments.map((document) => document.hash)
-    const existingCases = await IntakeCase.find({
-      'packageDocuments.hash': { $in: hashes },
-    }).select('publicId packageDocuments').lean()
-    const existingDuplicates = []
-    for (const existingCase of existingCases) {
-      for (const existingDocument of existingCase.packageDocuments || []) {
-        const matching = packageDocuments.find((document) => document.hash === existingDocument.hash)
-        if (matching) {
-          existingDuplicates.push({
-            hash: matching.hash,
-            fileName: matching.fileName,
-            duplicateOfApplicationId: existingCase.publicId,
-            duplicateOfFileName: existingDocument.fileName,
-          })
-        }
-      }
-    }
-    if (existingDuplicates.length > 0) {
-      return res.status(409).json({
-        message: `Duplicate document detected: ${existingDuplicates[0].fileName}`,
-        duplicates: existingDuplicates,
-      })
-    }
-
-    const packageResult = await extractPackage({
-      application: intakeCase.application,
-      documents: req.files.map((file, index) => ({
-        fileName: file.originalname,
-        documentType: documentTypes[index],
-      })),
+      fileName: file.originalname,
     })
-    const extracted = packageResult.extracted
-    const evaluation = evaluateIntake({
-      application: intakeCase.application,
-      extracted,
-      config: intakeSettings,
-      packageExtractions: packageResult.extractedDocuments,
-    })
-    intakeCase.extracted = extracted
-    intakeCase.summary = evaluation.summary
-    intakeCase.findings = evaluation.findings
-    intakeCase.comparisons = evaluation.comparisons
-    intakeCase.ruleVersion = evaluation.ruleVersion
-    intakeCase.flags = evaluation.findings.map(({ code, severity, message }) => ({ code, severity, message }))
-    intakeCase.sourceFileName = req.files.map((file) => file.originalname).join(', ')
-    intakeCase.packageDocuments = packageDocuments
-    const incomeItem = intakeCase.documentChecklist.find((item) => item.key === 'income')
-    if (incomeItem) incomeItem.complete = true
-    intakeCase.version += 1
-    intakeCase.audit.push(auditEntry(
-      req.intakeActor,
-      'uploadDocument',
-      intakeCase.status,
-      intakeCase.status,
-      '',
-      { uploadedFileNames: req.files.map((file) => file.originalname), documentTypes },
-    ))
-    await intakeCase.save()
-    res.json(sanitizeIntakeCase(intakeCase, req.intakeActor))
-  } catch (error) {
-    if (error?.message === 'Reports cannot be used as analysis input') {
-      return res.status(400).json({ message: error.message })
-    }
-    console.error('Unable to upload intake document:', error.message)
-    res.status(500).json({ message: 'Unable to upload the intake document' })
+    const normalized = normalizeAnalysis(result, fieldsToFind, templateId)
+    normalized.documentType = documentTypeWithOverride(result, requestedType)
+    extracted.push(normalized)
   }
-})
 
-router.post('/cases/:id/actions', requireIntakeActor, async (req, res) => {
-  const action = req.body?.action
-  const reason = req.body?.reason || ''
-  const details = req.body?.details || {}
+  const now = new Date()
+  const records = extracted.map((result) => ({
+    ...result,
+    publicId: crypto.randomUUID(),
+    tenantId: SINGLE_TENANT_ID,
+    documentType: requestedType === 'auto' && template
+      ? template.documentType
+      : result.documentType,
+    createdAt: now,
+    updatedAt: now,
+    expiresAt: retentionExpiry(now),
+    audit: [{ action: 'analyzed', details: { extractionMode: result.pages.some((page) => page.extractionMode === 'ocr') ? 'ocr' : 'text' }, at: now }],
+  }))
 
+  const saved = await DocumentAnalysis.insertMany(records)
+  const pagesProcessed = records.reduce((total, record) => total + (record.pageCount || record.pages.length), 0)
   try {
-    const intakeCase = await IntakeCase.findOne({ publicId: req.params.id })
-    if (!intakeCase) return res.status(404).json({ message: 'Intake case not found' })
-
-    const plan = planIntakeTransition(intakeCase, req.intakeActor, action, reason, details)
-    if (!plan.ok) return res.status(plan.status).json({ message: plan.message })
-
-    const from = intakeCase.status
-    intakeCase.status = plan.to
-    intakeCase.version += 1
-
-    if (plan.setProcessedById) {
-      intakeCase.processedById = req.intakeActor.id
-      intakeCase.processedByName = req.intakeActor.name
-    }
-    if (plan.clearProcessedById) {
-      intakeCase.processedById = ''
-      intakeCase.processedByName = ''
-    }
-    if (plan.setUnderwroteById) {
-      intakeCase.underwroteById = req.intakeActor.id
-      intakeCase.underwroteByName = req.intakeActor.name
-    }
-    if (plan.resolution) {
-      const finding = intakeCase.findings.find((item) => item.code === details.findingCode)
-      finding.resolution = {
-        status: plan.resolution,
-        reason: plan.reason,
-        resolvedById: req.intakeActor.id,
-        resolvedByName: req.intakeActor.name,
-        role: req.intakeActor.role,
-        at: new Date(),
-      }
-    }
-    if (plan.recommendation) {
-      intakeCase.underwriting = {
-        recommendation: plan.recommendation,
-        rationale: plan.reason,
-        conditions: plan.conditions,
-        recommendedById: req.intakeActor.id,
-        recommendedByName: req.intakeActor.name,
-        recommendedAt: new Date(),
-      }
-    }
-    if (plan.requestedItems) {
-      intakeCase.requestedItems = plan.requestedItems
-      intakeCase.infoRequest = {
-        requestedItems: plan.requestedItems,
-        request: plan.reason,
-        requestedById: req.intakeActor.id,
-        requestedAt: new Date(),
-        reply: '',
-        repliedAt: null,
-      }
-    }
-    if (plan.reply) {
-      intakeCase.infoRequest.reply = plan.reply
-      intakeCase.infoRequest.repliedAt = new Date()
-    }
-    if (plan.approvalRecord) {
-      intakeCase.approvalRecords.push({
-        ...plan.approvalRecord,
-        at: new Date(),
-      })
-    }
-
-    intakeCase.audit.push(auditEntry(
-      req.intakeActor,
-      action,
-      from,
-      intakeCase.status,
-      plan.reason,
-      details,
-      { status: from },
-      { status: intakeCase.status },
-    ))
-
-    await intakeCase.save()
-    res.json(sanitizeIntakeCase(intakeCase, req.intakeActor))
+    await IntakeUsage.updateOne(
+      scopeTenant({ month: monthKey(now) }),
+      {
+        $inc: { pagesProcessed, documentsProcessed: records.length },
+        $set: { updatedAt: now },
+      },
+      { upsert: true },
+    )
   } catch (error) {
-    console.error('Unable to update intake workflow:', error.message)
-    res.status(500).json({ message: 'Unable to update the intake workflow' })
+    await DocumentAnalysis.deleteMany(scopeTenant({ publicId: { $in: saved.map((record) => record.publicId) } }))
+    throw error
   }
+
+  res.status(201).json({ analyses: saved.map(serializeAnalysis) })
+}))
+
+router.get('/analyses/:id', asyncRoute(async (req, res) => {
+  const analysis = await DocumentAnalysis.findOne(scopeTenant({ publicId: req.params.id })).lean()
+  if (!analysis) throw httpError(404, 'Document analysis not found.')
+  res.json({ analysis: serializeAnalysis(analysis) })
+}))
+
+router.patch('/analyses/:id', asyncRoute(async (req, res) => {
+  const analysis = await DocumentAnalysis.findOne(scopeTenant({ publicId: req.params.id }))
+  if (!analysis) throw httpError(404, 'Document analysis not found.')
+  if (!Number.isSafeInteger(req.body?.version) || req.body.version !== analysis.version) {
+    throw httpError(409, 'This analysis changed. Reload it before saving your review.')
+  }
+
+  const corrections = req.body?.corrections === undefined ? [] : req.body.corrections
+  if (!Array.isArray(corrections) || corrections.length > analysis.fields.length) {
+    throw httpError(400, 'Corrections must be a list of document fields.')
+  }
+
+  const updatedFields = analysis.fields.map((field) => field.toObject())
+  for (const correction of corrections) {
+    if (!Number.isSafeInteger(correction?.index) || !updatedFields[correction.index]) {
+      throw httpError(400, 'A correction references an unknown field.')
+    }
+    if (typeof correction.value !== 'string' || correction.value.length > 2000) {
+      throw httpError(400, 'Field corrections must be text of at most 2000 characters.')
+    }
+    const field = updatedFields[correction.index]
+    if (!field.confirmed) field.originalValue = field.value
+    field.value = correction.value
+    field.confirmed = true
+  }
+
+  let documentType = analysis.documentType
+  if (req.body?.documentType !== undefined) {
+    documentType = normalizeDocumentType(req.body.documentType)
+    if (documentType === 'auto') documentType = analysis.detectedDocumentType
+  }
+
+  const now = new Date()
+  const updated = await DocumentAnalysis.findOneAndUpdate(
+    scopeTenant({ publicId: req.params.id, version: analysis.version }),
+    {
+      $set: { fields: updatedFields, documentType, updatedAt: now },
+      $inc: { version: 1 },
+      $push: {
+        audit: {
+          action: 'reviewed',
+          details: { correctedFields: corrections.length, documentType },
+          at: now,
+        },
+      },
+    },
+    { new: true, runValidators: true },
+  )
+  if (!updated) throw httpError(409, 'This analysis changed. Reload it before saving your review.')
+  res.json({ analysis: serializeAnalysis(updated) })
+}))
+
+router.post('/analyses/:id/questions', asyncRoute(async (req, res) => {
+  const question = typeof req.body?.question === 'string' ? req.body.question.trim() : ''
+  if (!question || question.length > 500) throw httpError(400, 'Ask a question of up to 500 characters.')
+  const analysis = await DocumentAnalysis.findOne(scopeTenant({ publicId: req.params.id }))
+    .select('pages fullText')
+    .lean()
+  if (!analysis) throw httpError(404, 'Document analysis not found.')
+  res.json(answerQuestion({ ...analysis, question }))
+}))
+
+router.get('/analyses/:id/export/:format', asyncRoute(async (req, res) => {
+  const analysis = await DocumentAnalysis.findOne(scopeTenant({ publicId: req.params.id })).lean()
+  if (!analysis) throw httpError(404, 'Document analysis not found.')
+  const exported = await createIntakeExport(analysis, req.params.format)
+  res.setHeader('Content-Type', exported.contentType)
+  res.setHeader('Content-Disposition', `attachment; filename="${safeReportName(analysis, req.params.format)}"`)
+  res.setHeader('Content-Length', exported.buffer.length)
+  res.end(exported.buffer)
+}))
+
+router.post('/analyses/:id/save', asyncRoute(async (req, res) => {
+  const analysis = await DocumentAnalysis.findOne(scopeTenant({ publicId: req.params.id })).lean()
+  if (!analysis) throw httpError(404, 'Document analysis not found.')
+  const format = req.body?.format || 'pdf'
+  const exported = await createIntakeExport(analysis, format)
+  const versionedAnalysis = await DocumentAnalysis.findOneAndUpdate(
+    scopeTenant({ publicId: analysis.publicId }),
+    { $inc: { reportVersionCounter: 1 } },
+    { new: true },
+  ).select('reportVersionCounter').lean()
+  if (!versionedAnalysis) throw httpError(404, 'Document analysis not found.')
+  const version = versionedAnalysis.reportVersionCounter
+  const document = await IntakeReport.create({
+    publicId: crypto.randomUUID(),
+    tenantId: SINGLE_TENANT_ID,
+    analysisId: analysis.publicId,
+    name: safeReportName(analysis, format, version),
+    version,
+    format,
+    contentType: exported.contentType,
+    content: exported.buffer,
+    createdAt: new Date(),
+    expiresAt: retentionExpiry(),
+  })
+  res.status(201).json({ document: serializeDocument(document) })
+}))
+
+router.get('/documents', asyncRoute(async (_req, res) => {
+  const documents = await IntakeReport.find(scopeTenant())
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .select('publicId analysisId name version format contentType createdAt expiresAt')
+    .lean()
+  res.json({ documents })
+}))
+
+router.get('/documents/:id/download', asyncRoute(async (req, res) => {
+  const document = await IntakeReport.findOne(scopeTenant({ publicId: req.params.id }))
+    .select('+content')
+  if (!document) throw httpError(404, 'Saved report not found.')
+  res.setHeader('Content-Type', document.contentType)
+  res.setHeader('Content-Disposition', `attachment; filename="${document.name}"`)
+  res.setHeader('Content-Length', document.content.length)
+  res.end(document.content)
+}))
+
+router.delete('/documents/:id', asyncRoute(async (req, res) => {
+  const document = await IntakeReport.findOneAndDelete(scopeTenant({ publicId: req.params.id }))
+  if (!document) throw httpError(404, 'Saved report not found.')
+  res.status(204).end()
+}))
+
+router.delete('/analyses/:id', asyncRoute(async (req, res) => {
+  const analysis = await DocumentAnalysis.findOneAndDelete(scopeTenant({ publicId: req.params.id }))
+  if (!analysis) throw httpError(404, 'Document analysis not found.')
+  await IntakeReport.deleteMany(scopeTenant({ analysisId: analysis.publicId }))
+  res.status(204).end()
+}))
+
+router.use((error, _req, res, _next) => {
+  const uploadError = error instanceof multer.MulterError
+  const status = error instanceof DocumentProcessingError
+    ? 400
+    : error.status
+      || (error.code === 11000 ? 409 : null)
+      || (['ValidationError', 'CastError'].includes(error.name) ? 400 : null)
+      || (uploadError && error.code === 'LIMIT_FILE_SIZE' ? 413 : uploadError ? 400 : 500)
+  if (status >= 500) {
+    console.error('Document Intake API error', { name: error.name, code: error.code || 'internal_error' })
+  }
+  res.status(status).json({
+    message: status >= 500
+      ? 'Unable to complete the Document Intake request.'
+      : error.code === 11000
+        ? 'A matching template or report version already exists.'
+        : error.message,
+    code: error.code || undefined,
+  })
 })
 
 module.exports = router

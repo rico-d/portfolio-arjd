@@ -28,6 +28,7 @@ import {
   ShoppingCart,
   AccountBalance,
   Description,
+  SwapHoriz,
   Menu as MenuIcon,
 } from '@mui/icons-material'
 import Bio from '../components/Bio'
@@ -60,6 +61,15 @@ const portfolioSamples = [
     route: '/loans',
     buttonLabel: 'Open Loan Platform',
   },
+  {
+    id: 'ledger-bridge',
+    title: 'Ledger Bridge Migration Demo',
+    description: 'A front-end demo of moving sample accounts, customers, and invoices from LegacyBooks to CloudLedger, with field mapping, validation, migration progress, and simulated reconciliation.',
+    icon: 'SwapHoriz',
+    tags: ['Accounting', 'Data Migration', 'Field Mapping', 'Reconciliation', 'Demo'],
+    route: '/migration-tool',
+    buttonLabel: 'Open Ledger Bridge',
+  },
 ]
 
 export default function Home() {
@@ -75,6 +85,7 @@ export default function Home() {
     People: <People sx={{ fontSize: 48, color: '#1565c0' }} />,
     ShoppingCart: <ShoppingCart sx={{ fontSize: 48, color: '#1565c0' }} />,
     AccountBalance: <AccountBalance sx={{ fontSize: 48, color: '#1565c0' }} />,
+    SwapHoriz: <SwapHoriz sx={{ fontSize: 48, color: '#1565c0' }} />,
   }
 
   return (
@@ -118,6 +129,13 @@ export default function Home() {
             >
               Document Intake
             </Button>
+            <Button
+              aria-current={location.pathname === '/migration-tool' ? 'page' : undefined}
+              sx={{ color: '#90caf9', textTransform: 'capitalize', fontWeight: 700 }}
+              onClick={() => navigate('/migration-tool')}
+            >
+              Ledger Bridge
+            </Button>
           </Stack>
           <IconButton
             aria-label="Open navigation menu"
@@ -150,6 +168,13 @@ export default function Home() {
               onClick={() => { setMobileMenuAnchor(null); navigate('/document-intake') }}
             >
               Document Intake
+            </MenuItem>
+            <MenuItem
+              aria-current={location.pathname === '/migration-tool' ? 'page' : undefined}
+              selected={location.pathname === '/migration-tool'}
+              onClick={() => { setMobileMenuAnchor(null); navigate('/migration-tool') }}
+            >
+              Ledger Bridge
             </MenuItem>
           </Menu>
         </Toolbar>

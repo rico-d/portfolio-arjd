@@ -1,134 +1,61 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { ChangeEvent, DragEvent } from 'react'
+import { useEffect, useState } from 'react'
+import type { ChangeEvent, DragEvent, FormEvent } from 'react'
 import {
-  ArrowBack, Block, CheckCircle, Description, ExpandMore, FileDownload,
-  OpenInNew, PictureAsPdf, Refresh, SaveAlt, UploadFile, Visibility, WarningAmber,
+  Add, ArrowBack, DeleteOutline, Download, InsertDriveFile, OpenInNew,
+  PictureAsPdf, SaveAlt, UploadFile, Visibility,
 } from '@mui/icons-material'
 import {
-  Accordion, AccordionDetails, AccordionSummary, Alert, AppBar, Box, Button,
-  Checkbox, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent,
-  DialogTitle, FormControlLabel, IconButton, MenuItem, Paper, Radio, Stack, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, TextField, Toolbar, Typography,
+  Alert, AppBar, Box, Button, Card, CardContent, Chip, CircularProgress,
+  Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
+  IconButton, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, Tabs, TextField, Toolbar, Typography,
 } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
 import {
-  analyzeIntake, exportIntakeReport, fetchIntakeAdminSamples, fetchIntakeAudit,
-  fetchIntakeCases, fetchIntakeCase, fetchIntakeDocument, fetchIntakeDocuments,
-  fetchIntakeSamples, fetchIntakeSettings, fetchIntakeUsers, performIntakeAction,
-  saveIntakeDraft, saveIntakeReport, updateIntakeAdminSample, updateIntakeSettings,
-  uploadIntakeDocument, uploadIntakePackage,
+  analyzeIntake, askIntakeQuestion, createIntakeTemplate, deleteIntakeAnalysis,
+  deleteIntakeDocument, deleteIntakeTemplate, downloadIntakeDocument,
+  exportIntakeAnalysis, fetchIntakeAnalyses, fetchIntakeAnalysis,
+  fetchIntakeDocuments, fetchIntakeSamples, fetchIntakeTemplates,
+  fetchIntakeUsage, saveIntakeAnalysis, updateIntakeAnalysis,
 } from '../components/intake/api'
 import type {
-  IntakeApplication, IntakeAuditCase, IntakeCase, IntakeComparison, IntakeDocument,
-  IntakeSample, IntakeSettings, IntakeSummary, IntakeUser,
+  IntakeAnalysis, IntakeAnswer, IntakeDocumentType, IntakeSample,
+  IntakeTemplate, IntakeUsage, SavedIntakeDocument,
 } from '../components/intake/types'
 import './DocumentIntake.scss'
 
-const initialApplication: IntakeApplication = {
-  fullName: 'Avery Applicant',
-  employer: 'Northstar Labs',
-  declaredMonthlyIncome: 8000,
-  declaredMonthlyDebtPayments: 900,
-  requestedAmount: 25000,
-  termMonths: 36,
+const DOCUMENT_TYPE_OPTIONS: Array<{ value: 'auto' | IntakeDocumentType; label: string }> = [
+  { value: 'auto', label: 'Auto-detect' },
+  { value: 'invoice', label: 'Invoice' },
+  { value: 'receipt', label: 'Receipt' },
+  { value: 'contract', label: 'Contract' },
+  { value: 'form', label: 'Form' },
+  { value: 'id', label: 'ID document' },
+  { value: 'payslip', label: 'Payslip' },
+  { value: 'other', label: 'Other' },
+]
+
+const RESULT_TABS = ['Summary', 'Fields', 'Tables', 'Full text'] as const
+type ResultTab = typeof RESULT_TABS[number]
+
+function textValue(value: unknown) {
+  if (value === null || value === undefined) return ''
+  return typeof value === 'string' ? value : JSON.stringify(value)
 }
 
-const DEMO_LOAN_OFFICER_ID = '000000000000000000000002'
-
-type PackageDocumentType = 'payslip' | 'identity' | 'bank_statement'
-
-const FIELD_LABELS: Record<string, string> = {
-  employeeName: 'Employee name',
-  employer: 'Employer',
-  payPeriod: 'Pay period',
-  grossPay: 'Gross pay',
-  netPay: 'Net pay',
-  payFrequency: 'Pay frequency',
-  accountHolderName: 'Account holder name',
-  statementPeriod: 'Statement period',
-  salaryDeposits: 'Salary deposits',
-  recurringDebtPayments: 'Recurring debt payments',
+function displayDate(value: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value))
 }
 
-const MONEY_FIELDS = new Set(['grossPay', 'netPay', 'salaryDeposits', 'recurringDebtPayments'])
-const DATE_RANGE_FIELDS = new Set(['payPeriod', 'statementPeriod'])
-const moneyFormatter = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 2,
-})
-const dateFormatter = new Intl.DateTimeFormat('en-US', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-})
-
-type ApplicationErrors = Partial<Record<keyof IntakeApplication, string>>
-
-function validateApplication(application: IntakeApplication): ApplicationErrors {
-  const errors: ApplicationErrors = {}
-  if (!application.fullName.trim()) errors.fullName = 'Full name is required'
-  if (!application.employer.trim()) errors.employer = 'Employer is required'
-  if (!Number.isFinite(application.declaredMonthlyIncome) || application.declaredMonthlyIncome < 0) {
-    errors.declaredMonthlyIncome = 'Enter a valid monthly income'
-  }
-  if (!Number.isFinite(application.declaredMonthlyDebtPayments) || application.declaredMonthlyDebtPayments < 0) {
-    errors.declaredMonthlyDebtPayments = 'Enter valid monthly debt payments'
-  }
-  if (!Number.isFinite(application.requestedAmount) || application.requestedAmount <= 0) {
-    errors.requestedAmount = 'Requested amount must be positive'
-  }
-  if (!Number.isSafeInteger(application.termMonths) || application.termMonths <= 0) {
-    errors.termMonths = 'Term must be a positive whole number'
-  }
-  return errors
+function displayConfidence(confidence: number | null | undefined) {
+  if (confidence === null || confidence === undefined) return 'Not scored'
+  return `${Math.round(confidence * 100)}% confidence`
 }
 
-function formatDate(value: string) {
-  const date = new Date(`${value}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? value : dateFormatter.format(date)
-}
-
-function formatDateRange(value: string) {
-  const [start, end] = value.split(' to ')
-  return end ? `${formatDate(start)} to ${formatDate(end)}` : value
-}
-
-function formatFieldValue(fieldName: string, value: unknown) {
-  if (value === null || value === undefined || value === '') return 'Missing'
-  if (MONEY_FIELDS.has(fieldName)) return moneyFormatter.format(Number(value))
-  if (DATE_RANGE_FIELDS.has(fieldName) && typeof value === 'string') return formatDateRange(value)
-  if (fieldName === 'payFrequency' && typeof value === 'string') {
-    return value.charAt(0).toUpperCase() + value.slice(1)
-  }
-  return String(value)
-}
-
-function formatComparisonValue(field: IntakeComparison['field'], value: unknown) {
-  if (value === null || value === undefined || value === '') return 'Missing'
-  if (field === 'income') return moneyFormatter.format(Number(value))
-  return String(value)
-}
-
-function statusChipColor(status: IntakeSummary['status']): 'success' | 'warning' | 'error' {
-  if (status === 'Clear') return 'success'
-  if (status === 'Needs review') return 'warning'
-  return 'error'
-}
-
-function comparisonChipColor(status: IntakeComparison['status']): 'success' | 'warning' | 'default' {
-  if (status === 'match') return 'success'
-  if (status === 'mismatch') return 'warning'
-  return 'default'
-}
-
-function statusIcon(status: IntakeSummary['status']) {
-  if (status === 'Clear') return <CheckCircle />
-  if (status === 'Needs review') return <WarningAmber />
-  return <Block />
-}
-
-function triggerBlobDownload(blob: Blob, name: string) {
+function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -136,1240 +63,929 @@ function triggerBlobDownload(blob: Blob, name: string) {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function openBlob(blob: Blob) {
   const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.target = '_blank'
-  link.rel = 'noopener noreferrer'
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  window.open(url, '_blank', 'noopener,noreferrer')
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback
 }
 
 export default function DocumentIntake() {
   const navigate = useNavigate()
-  const [application, setApplication] = useState<IntakeApplication>(initialApplication)
+  const [files, setFiles] = useState<File[]>([])
+  const [currentFile, setCurrentFile] = useState<File | null>(null)
   const [samples, setSamples] = useState<IntakeSample[]>([])
-  const [documentFile, setDocumentFile] = useState<File | null>(null)
-  const [packageFiles, setPackageFiles] = useState<File[]>([])
-  const [packageTypes, setPackageTypes] = useState<PackageDocumentType[]>([])
+  const [templates, setTemplates] = useState<IntakeTemplate[]>([])
+  const [analyses, setAnalyses] = useState<IntakeAnalysis[]>([])
+  const [savedDocuments, setSavedDocuments] = useState<SavedIntakeDocument[]>([])
+  const [usage, setUsage] = useState<IntakeUsage | null>(null)
+  const [analysis, setAnalysis] = useState<IntakeAnalysis | null>(null)
+  const [documentType, setDocumentType] = useState<'auto' | IntakeDocumentType>('auto')
+  const [templateId, setTemplateId] = useState('')
+  const [fieldsToFind, setFieldsToFind] = useState('')
+  const [fieldDrafts, setFieldDrafts] = useState<string[]>([])
+  const [activeTab, setActiveTab] = useState<ResultTab>('Summary')
+  const [highlightedFieldIndex, setHighlightedFieldIndex] = useState<number | null>(null)
   const [dragActive, setDragActive] = useState(false)
-  const [highlightedFieldName, setHighlightedFieldName] = useState('')
-  const [documentPickerOpen, setDocumentPickerOpen] = useState(false)
-  const [selectedSampleId, setSelectedSampleId] = useState('')
-  const [selectingDocument, setSelectingDocument] = useState(false)
-  const [loadingSamples, setLoadingSamples] = useState(true)
+  const [loading, setLoading] = useState(true)
   const [analyzing, setAnalyzing] = useState(false)
+  const [busyAction, setBusyAction] = useState('')
   const [error, setError] = useState('')
-  const [intakeCase, setIntakeCase] = useState<IntakeCase | null>(null)
-  const [intakeCases, setIntakeCases] = useState<IntakeCase[]>([])
-  const [demoUsers, setDemoUsers] = useState<IntakeUser[]>([])
-  const [actorId, setActorId] = useState(DEMO_LOAN_OFFICER_ID)
-  const [exportingReport, setExportingReport] = useState(false)
-  const [savingReport, setSavingReport] = useState(false)
-  const [documents, setDocuments] = useState<IntakeDocument[]>([])
-  const [documentFilter, setDocumentFilter] = useState<'all' | 'report'>('all')
-  const [loadingDocuments, setLoadingDocuments] = useState(true)
-  const [documentActionId, setDocumentActionId] = useState('')
-  const [workflowReason, setWorkflowReason] = useState('')
-  const [workflowFindingCode, setWorkflowFindingCode] = useState('')
-  const [workflowConditions, setWorkflowConditions] = useState('')
-  const [signatureConfirmed, setSignatureConfirmed] = useState(false)
-  const [workflowBusy, setWorkflowBusy] = useState(false)
-  const [intakeSettings, setIntakeSettings] = useState<IntakeSettings | null>(null)
-  const [settingsVersion, setSettingsVersion] = useState(1)
-  const [adminAudit, setAdminAudit] = useState<IntakeAuditCase[]>([])
-  const [adminSamples, setAdminSamples] = useState<IntakeSample[]>([])
-  const [adminSampleId, setAdminSampleId] = useState('')
-  const [adminSampleName, setAdminSampleName] = useState('')
-  const [adminSampleDescription, setAdminSampleDescription] = useState('')
-
-  const applicationErrors = validateApplication(application)
-  const hasApplicationErrors = Object.keys(applicationErrors).length > 0
-  const actorRole = demoUsers.find((user) => user.id === actorId)?.role
-  const highlightedField = highlightedFieldName
-    ? intakeCase?.extracted?.[highlightedFieldName]
-    : undefined
-  const sourceUrl = highlightedField?.sourceFileName
-    ? `/document-intake-test-data/${encodeURIComponent(highlightedField.sourceFileName)}`
-    : ''
-  const sourceSearchText = highlightedField?.sourceSearchText || String(highlightedField?.value ?? '')
-  const sourceViewerUrl = sourceUrl
-    ? `${sourceUrl}#page=${highlightedField?.sourcePage || 1}&search=${encodeURIComponent(sourceSearchText)}`
-    : ''
-
-  const loadSamples = async () => {
-    setLoadingSamples(true)
-    setError('')
-    try {
-      setSamples(await fetchIntakeSamples())
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to load test documents')
-    } finally {
-      setLoadingSamples(false)
-    }
-  }
-
-  useEffect(() => { void loadSamples() }, [])
+  const [notice, setNotice] = useState('')
+  const [sampleDialogOpen, setSampleDialogOpen] = useState(false)
+  const [templateDialogOpen, setTemplateDialogOpen] = useState(false)
+  const [templateName, setTemplateName] = useState('')
+  const [templateType, setTemplateType] = useState<IntakeDocumentType>('invoice')
+  const [templateFieldsText, setTemplateFieldsText] = useState('')
+  const [question, setQuestion] = useState('')
+  const [answer, setAnswer] = useState<IntakeAnswer | null>(null)
+  const [sourceUrls, setSourceUrls] = useState<Record<string, File>>({})
+  const [previewUrl, setPreviewUrl] = useState('')
 
   useEffect(() => {
-    void fetchIntakeUsers()
-      .then(setDemoUsers)
-      .catch((caught) => setError(caught instanceof Error ? caught.message : 'Unable to load demo roles'))
+    if (!currentFile) {
+      setPreviewUrl('')
+      return
+    }
+    const url = URL.createObjectURL(currentFile)
+    setPreviewUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [currentFile])
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    Promise.all([
+      fetchIntakeSamples(),
+      fetchIntakeAnalyses(),
+      fetchIntakeDocuments(),
+      fetchIntakeUsage(),
+      fetchIntakeTemplates(),
+    ]).then(([sampleRows, analysisRows, documentRows, usageRow, templateRows]) => {
+      if (!active) return
+      setSamples(sampleRows)
+      setAnalyses(analysisRows)
+      setSavedDocuments(documentRows)
+      setUsage(usageRow)
+      setTemplates(templateRows)
+    }).catch((caught: unknown) => {
+      if (active) setError(getErrorMessage(caught, 'Unable to load Document Intake.'))
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
   }, [])
 
-  const loadCases = useCallback(async () => {
-    try {
-      setIntakeCases(await fetchIntakeCases(actorId))
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to load workflow cases')
-    }
-  }, [actorId])
+  useEffect(() => {
+    let active = true
+    fetchIntakeTemplates(documentType === 'auto' ? undefined : documentType)
+      .then((rows) => { if (active) setTemplates(rows) })
+      .catch((caught: unknown) => {
+        if (active) setError(getErrorMessage(caught, 'Unable to load templates.'))
+      })
+    return () => { active = false }
+  }, [documentType])
 
-  useEffect(() => { void loadCases() }, [loadCases])
+  useEffect(() => {
+    setFieldDrafts(analysis?.fields.map((field) => textValue(field.value)) || [])
+    setHighlightedFieldIndex(null)
+    setAnswer(null)
+  }, [analysis])
 
-  const loadDocuments = useCallback(async () => {
-    if (actorRole === 'Applicant') {
-      setDocuments([])
-      setLoadingDocuments(false)
-      return
-    }
-    setLoadingDocuments(true)
-    try {
-      setDocuments(await fetchIntakeDocuments(documentFilter, actorId))
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to load the document list')
-    } finally {
-      setLoadingDocuments(false)
-    }
-  }, [documentFilter, actorId, actorRole])
-
-  useEffect(() => { void loadDocuments() }, [loadDocuments])
-
-  const loadAdminData = useCallback(async () => {
-    if (actorRole !== 'Admin') return
-    try {
-      const settings = await fetchIntakeSettings(actorId)
-      setIntakeSettings(settings.settings)
-      setSettingsVersion(settings.version)
-      setAdminAudit(await fetchIntakeAudit(actorId))
-      const samples = await fetchIntakeAdminSamples(actorId)
-      setAdminSamples(samples)
-      setAdminSampleId(samples[0]?.id || '')
-      setAdminSampleName(samples[0]?.name || '')
-      setAdminSampleDescription(samples[0]?.description || '')
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to load Admin data')
-    }
-  }, [actorId, actorRole])
-
-  useEffect(() => { void loadAdminData() }, [loadAdminData])
-
-  const updateApplication = (field: keyof IntakeApplication, value: string) => {
-    const numericFields: Array<keyof IntakeApplication> = [
-      'declaredMonthlyIncome', 'declaredMonthlyDebtPayments', 'requestedAmount', 'termMonths',
-    ]
-    setApplication((current) => ({
-      ...current,
-      [field]: numericFields.includes(field) ? (value === '' ? Number.NaN : Number(value)) : value,
-    }))
-    setIntakeCase(null)
-    setError('')
+  const refreshLists = async () => {
+    const [analysisRows, documentRows, usageRow] = await Promise.all([
+      fetchIntakeAnalyses(),
+      fetchIntakeDocuments(),
+      fetchIntakeUsage(),
+    ])
+    setAnalyses(analysisRows)
+    setSavedDocuments(documentRows)
+    setUsage(usageRow)
   }
 
-  const selectDocument = async () => {
-    const sample = samples.find((item) => item.id === selectedSampleId)
-    if (!sample?.fixtureUrl) return
-
-    setSelectingDocument(true)
+  const handleFiles = (fileList: FileList | File[]) => {
+    const fileCount = fileList.length
+    const nextFiles = Array.from(fileList).slice(0, 10)
+    setFiles(nextFiles)
+    setCurrentFile(nextFiles[0] || null)
+    setAnalysis(null)
     setError('')
-    try {
-      const response = await fetch(sample.fixtureUrl)
-      if (!response.ok) throw new Error('Unable to select the document')
-      const blob = await response.blob()
-      const fileName = sample.fixtureUrl.split('/').pop() || `${sample.id}.pdf`
-      setDocumentFile(new File([blob], fileName, { type: 'application/pdf' }))
-      setIntakeCase(null)
-      setDocumentPickerOpen(false)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to select the document')
-    } finally {
-      setSelectingDocument(false)
-    }
-
+    setNotice(fileCount > 10 ? 'Only the first 10 files were selected.' : '')
   }
 
-  const acceptPackageFiles = (files: File[]) => {
-    const pdfFiles = files.filter((file) => (
-      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-    ))
-    if (pdfFiles.length !== files.length) {
-      setError('Only PDF documents are supported')
-      return
-    }
-    if (pdfFiles.length > 3) {
-      setError('A package can contain up to three documents')
-      return
-    }
-    setPackageFiles(pdfFiles)
-    setPackageTypes(pdfFiles.map(() => 'payslip'))
-    setError('')
+  const handleBrowse = (event: ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files) handleFiles(event.target.files)
+    event.target.value = ''
   }
 
-  const handlePackageDrop = (event: DragEvent<HTMLDivElement>) => {
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setDragActive(false)
-    acceptPackageFiles(Array.from(event.dataTransfer.files))
+    if (event.dataTransfer.files.length > 0) handleFiles(event.dataTransfer.files)
   }
 
-  const handlePackageInput = (event: ChangeEvent<HTMLInputElement>) => {
-    acceptPackageFiles(Array.from(event.target.files || []))
-  }
-
-  const updatePackageType = (index: number, documentType: PackageDocumentType) => {
-    setPackageTypes((current) => current.map((type, currentIndex) => (
-      currentIndex === index ? documentType : type
-    )))
-  }
-
-  const runAnalysis = async () => {
-    if (hasApplicationErrors) {
-      setError('Fix the highlighted application fields before analyzing')
-      return
-    }
-    if (!documentFile) {
-      setError('Choose a document to analyze')
-      return
-    }
-
-    setAnalyzing(true)
+  const chooseSample = async (sample: IntakeSample) => {
+    setBusyAction(`sample-${sample.id}`)
     setError('')
     try {
-      setIntakeCase(await analyzeIntake(application, documentFile, actorId))
-      await loadCases()
+      const response = await fetch(sample.fileUrl)
+      if (!response.ok) throw new Error('Unable to open the selected sample.')
+      const blob = await response.blob()
+      const file = new File([blob], sample.fileName, { type: sample.mediaType })
+      handleFiles([file])
+      setSampleDialogOpen(false)
+      setNotice(`${sample.name} is ready to analyze.`)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to analyze the document')
+      setError(getErrorMessage(caught, 'Unable to load the selected sample.'))
+    } finally {
+      setBusyAction('')
+    }
+  }
+
+  const viewSample = (sample: IntakeSample) => {
+    window.open(sample.fileUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  const analyzeFiles = async () => {
+    if (files.length === 0) return
+    setAnalyzing(true)
+    setError('')
+    setNotice('')
+    try {
+      const requestedFields = fieldsToFind.split(',').map((field) => field.trim()).filter(Boolean)
+      const results = await analyzeIntake(files, documentType, requestedFields, templateId)
+      const filesById = Object.fromEntries(results.map((result, index) => [result.publicId, files[index]]))
+      setSourceUrls(filesById)
+      setAnalysis(results[0] || null)
+      setCurrentFile(files[0] || null)
+      setAnalyses((previous) => [...results, ...previous.filter((item) => !results.some((result) => result.publicId === item.publicId))])
+      setActiveTab('Summary')
+      setNotice(results.length === 1
+        ? 'Analysis complete. Review the extracted values before exporting.'
+        : `${results.length} documents analyzed. Review each result in the document list.`)
+      await refreshLists()
+    } catch (caught) {
+      setError(getErrorMessage(caught, 'Unable to analyze the selected document.'))
     } finally {
       setAnalyzing(false)
     }
   }
 
-  const saveDraft = async () => {
-    if (actorRole !== 'Applicant') return
-    setWorkflowBusy(true)
+  const selectAnalysis = async (item: IntakeAnalysis) => {
+    setBusyAction(`analysis-${item.publicId}`)
     setError('')
     try {
-      setIntakeCase(await saveIntakeDraft(application, actorId))
-      await loadCases()
+      const loaded = await fetchIntakeAnalysis(item.publicId)
+      setAnalysis(loaded)
+      setCurrentFile(sourceUrls[loaded.publicId] || null)
+      setDocumentType(loaded.documentType)
+      setActiveTab('Summary')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to save the draft')
+      setError(getErrorMessage(caught, 'Unable to open this analysis.'))
     } finally {
-      setWorkflowBusy(false)
+      setBusyAction('')
     }
   }
 
-  const uploadDocument = async () => {
-    if (!intakeCase || actorRole !== 'Applicant') return
-    const documents = packageFiles.length > 0 ? packageFiles : documentFile ? [documentFile] : []
-    if (documents.length === 0) return
-    setWorkflowBusy(true)
+  const confirmField = async (index: number) => {
+    if (!analysis) return
+    setBusyAction(`field-${index}`)
     setError('')
     try {
-      setIntakeCase(packageFiles.length > 0
-        ? await uploadIntakePackage(intakeCase.publicId, packageFiles, packageTypes, actorId)
-        : await uploadIntakeDocument(intakeCase.publicId, documentFile as File, actorId))
-      await loadCases()
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to upload the document')
-    } finally {
-      setWorkflowBusy(false)
-    }
-  }
-
-  const runWorkflowAction = async (
-    action: string,
-    details: Record<string, unknown> = {},
-  ) => {
-    if (!intakeCase) return
-    setWorkflowBusy(true)
-    setError('')
-    try {
-      const result = await performIntakeAction(
-        intakeCase.publicId,
-        action,
-        actorId,
-        workflowReason,
-        details,
+      const updated = await updateIntakeAnalysis(
+        analysis.publicId,
+        analysis.version,
+        [{ index, value: fieldDrafts[index] || '' }],
       )
-      setIntakeCase(result)
-      setWorkflowReason('')
-      setWorkflowConditions('')
-      setSignatureConfirmed(false)
-      await loadCases()
+      setAnalysis(updated)
+      setAnalyses((previous) => previous.map((item) => item.publicId === updated.publicId ? updated : item))
+      setNotice(`${updated.fields[index].label} confirmed.`)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to update the workflow')
+      setError(getErrorMessage(caught, 'Unable to confirm this value.'))
     } finally {
-      setWorkflowBusy(false)
+      setBusyAction('')
     }
   }
 
-  const selectCase = async (publicId: string) => {
-    try {
-      setIntakeCase(await fetchIntakeCase(publicId, actorId))
-      setError('')
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to load the intake case')
+  const changeAnalysisType = async (value: 'auto' | IntakeDocumentType) => {
+    if (!analysis) {
+      setDocumentType(value)
+      setTemplateId('')
+      return
     }
-  }
-
-  const retry = () => {
-    if (documentFile) void runAnalysis()
-    else void loadSamples()
-  }
-
-  const exportReport = async () => {
-    if (!intakeCase) return
-    setExportingReport(true)
+    setBusyAction('document-type')
     setError('')
     try {
-      const blob = await exportIntakeReport(intakeCase.publicId, actorId)
-      triggerBlobDownload(blob, `intake-report-${intakeCase.publicId.slice(0, 8)}.pdf`)
+      const updated = await updateIntakeAnalysis(analysis.publicId, analysis.version, [], value)
+      setAnalysis(updated)
+      setAnalyses((previous) => previous.map((item) => item.publicId === updated.publicId ? updated : item))
+      setDocumentType(updated.documentType)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to export the report')
+      setError(getErrorMessage(caught, 'Unable to update the document type.'))
     } finally {
-      setExportingReport(false)
+      setBusyAction('')
     }
   }
 
-  const saveReport = async () => {
-    if (!intakeCase) return
-    setSavingReport(true)
+  const askQuestion = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!analysis || !question.trim()) return
+    setBusyAction('question')
     setError('')
     try {
-      await saveIntakeReport(intakeCase.publicId, actorId)
-      await loadDocuments()
+      setAnswer(await askIntakeQuestion(analysis.publicId, question.trim()))
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to save the report')
+      setError(getErrorMessage(caught, 'Unable to answer this question.'))
     } finally {
-      setSavingReport(false)
+      setBusyAction('')
     }
   }
 
-  const viewDocument = async (document: IntakeDocument) => {
-    setDocumentActionId(`${document.publicId}-view`)
+  const exportAnalysis = async (format: 'pdf' | 'json' | 'csv') => {
+    if (!analysis) return
+    setBusyAction(`export-${format}`)
     setError('')
     try {
-      openBlob(await fetchIntakeDocument(document.publicId, actorId))
+      const blob = await exportIntakeAnalysis(analysis.publicId, format)
+      downloadBlob(blob, `${analysis.fileName.replace(/\.[^.]+$/, '')}-review.${format}`)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to view the document')
+      setError(getErrorMessage(caught, `Unable to export ${format.toUpperCase()}.`))
     } finally {
-      setDocumentActionId('')
+      setBusyAction('')
     }
   }
 
-  const downloadDocument = async (document: IntakeDocument) => {
-    setDocumentActionId(`${document.publicId}-download`)
+  const saveToList = async () => {
+    if (!analysis) return
+    setBusyAction('save-report')
     setError('')
     try {
-      triggerBlobDownload(await fetchIntakeDocument(document.publicId, actorId), document.name)
+      const saved = await saveIntakeAnalysis(analysis.publicId)
+      setSavedDocuments((previous) => [saved, ...previous])
+      setNotice(`${saved.name} saved to the document list.`)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to download the document')
+      setError(getErrorMessage(caught, 'Unable to save this report.'))
     } finally {
-      setDocumentActionId('')
+      setBusyAction('')
     }
   }
 
-  const saveAdminSettings = async () => {
-    if (!intakeSettings || actorRole !== 'Admin') return
-    setWorkflowBusy(true)
+  const openSavedDocument = async (document: SavedIntakeDocument, download = false) => {
+    setBusyAction(`document-${document.publicId}`)
     setError('')
     try {
-      const result = await updateIntakeSettings(intakeSettings, settingsVersion, actorId)
-      setIntakeSettings(result.settings)
-      setSettingsVersion(result.version)
+      const blob = await downloadIntakeDocument(document.publicId)
+      if (download) downloadBlob(blob, document.name)
+      else openBlob(blob)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to update intake settings')
+      setError(getErrorMessage(caught, 'Unable to open the saved report.'))
     } finally {
-      setWorkflowBusy(false)
+      setBusyAction('')
     }
   }
 
-  const saveAdminSample = async () => {
-    if (!adminSampleId || actorRole !== 'Admin') return
-    setWorkflowBusy(true)
+  const removeSavedDocument = async (document: SavedIntakeDocument) => {
+    if (!window.confirm(`Delete ${document.name}? This cannot be undone.`)) return
+    setBusyAction(`delete-${document.publicId}`)
     setError('')
     try {
-      const updated = await updateIntakeAdminSample(
-        adminSampleId,
-        adminSampleName,
-        adminSampleDescription,
-        actorId,
-      )
-      setAdminSamples((samples) => samples.map((sample) => sample.id === updated.id ? updated : sample))
+      await deleteIntakeDocument(document.publicId)
+      setSavedDocuments((previous) => previous.filter((item) => item.publicId !== document.publicId))
+      setNotice('Saved report deleted.')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to update the sample document')
+      setError(getErrorMessage(caught, 'Unable to delete this report.'))
     } finally {
-      setWorkflowBusy(false)
+      setBusyAction('')
     }
   }
 
-  const disabledReason = analyzing
-    ? 'Analysis is in progress.'
-    : loadingSamples
-      ? 'Loading test documents.'
-      : actorRole && !['LoanOfficer', 'Admin'].includes(actorRole)
-        ? 'Analyze is available to a Loan Officer or Admin.'
-      : hasApplicationErrors
-        ? 'Complete the highlighted application fields.'
-        : !documentFile ? 'Choose a document to enable Analyze.' : ''
+  const removeAnalysis = async (item: IntakeAnalysis) => {
+    if (!window.confirm(`Delete the analysis for ${item.fileName} and its saved reports? This cannot be undone.`)) return
+    setBusyAction(`delete-analysis-${item.publicId}`)
+    setError('')
+    try {
+      await deleteIntakeAnalysis(item.publicId)
+      setAnalyses((previous) => previous.filter((analysisRow) => analysisRow.publicId !== item.publicId))
+      setSavedDocuments((previous) => previous.filter((document) => document.analysisId !== item.publicId))
+      if (analysis?.publicId === item.publicId) {
+        setAnalysis(null)
+        setCurrentFile(null)
+      }
+      setNotice('Analysis and its saved reports deleted.')
+    } catch (caught) {
+      setError(getErrorMessage(caught, 'Unable to delete this analysis.'))
+    } finally {
+      setBusyAction('')
+    }
+  }
+
+  const saveTemplate = async () => {
+    const requestedFields = templateFieldsText.split(',').map((field) => field.trim()).filter(Boolean)
+    setBusyAction('save-template')
+    setError('')
+    try {
+      const template = await createIntakeTemplate(templateName, templateType, requestedFields)
+      setTemplates((previous) => [...previous, template].sort((left, right) => left.name.localeCompare(right.name)))
+      setTemplateId(template._id)
+      setDocumentType(template.documentType)
+      setFieldsToFind(template.fields.join(', '))
+      setTemplateDialogOpen(false)
+      setTemplateName('')
+      setNotice('Reusable field template created.')
+    } catch (caught) {
+      setError(getErrorMessage(caught, 'Unable to save this template.'))
+    } finally {
+      setBusyAction('')
+    }
+  }
+
+  const removeTemplate = async (template: IntakeTemplate) => {
+    if (!window.confirm(`Delete the "${template.name}" template?`)) return
+    setBusyAction(`delete-template-${template._id}`)
+    setError('')
+    try {
+      await deleteIntakeTemplate(template._id)
+      setTemplates((previous) => previous.filter((item) => item._id !== template._id))
+      if (templateId === template._id) setTemplateId('')
+      setNotice('Template deleted.')
+    } catch (caught) {
+      setError(getErrorMessage(caught, 'Unable to delete this template.'))
+    } finally {
+      setBusyAction('')
+    }
+  }
+
+  const highlightedField = analysis && highlightedFieldIndex !== null
+    ? analysis.fields[highlightedFieldIndex]
+    : null
+  const hasPendingFieldEdits = Boolean(analysis?.fields.some(
+    (field, index) => fieldDrafts[index] !== textValue(field.value),
+  ))
+  const highlightedPage = highlightedField?.sourcePage
+    ? analysis?.pages.find((page) => page.pageNumber === highlightedField.sourcePage)
+    : null
+  const fileKind = currentFile?.type || ''
+  const isPdf = fileKind === 'application/pdf' || currentFile?.name.toLowerCase().endsWith('.pdf')
+  const isImage = fileKind.startsWith('image/')
 
   return (
     <Box className="document-intake-page">
-      <AppBar position="sticky" className="document-intake-navbar" elevation={0}>
+      <AppBar position="static" elevation={0} className="document-intake-navbar">
         <Toolbar>
-          <IconButton aria-label="Back to home" onClick={() => navigate('/')}><ArrowBack /></IconButton>
-          <Typography variant="h6" fontWeight={700}>Document Intake</Typography>
-          <TextField
-            select
-            label="Demo role"
-            value={actorId}
-            onChange={(event) => {
-              setActorId(event.target.value)
-              setIntakeCase(null)
-              setWorkflowReason('')
-            }}
-            size="small"
-            className="role-selector"
-          >
-            {demoUsers.map((user) => (
-              <MenuItem key={user.id} value={user.id}>{user.name} — {user.role}</MenuItem>
-            ))}
-          </TextField>
-          <Button className="back-button" variant="outlined" onClick={() => navigate('/')}>Back to Home</Button>
+          <IconButton aria-label="Back" onClick={() => navigate(-1)}>
+            <ArrowBack />
+          </IconButton>
+          <Box className="document-intake-brand-mark">
+            <InsertDriveFile fontSize="small" />
+          </Box>
+          <Typography variant="h6" component="div" className="document-intake-title">
+            Document Intake
+          </Typography>
+          <Button className="back-button" variant="outlined" onClick={() => navigate('/')}>
+            Back to Home
+          </Button>
         </Toolbar>
       </AppBar>
 
-      <Container className="document-intake-content" maxWidth="lg">
-        {error && (
-          <Alert severity="error" className="intake-error" action={<Button color="inherit" size="small" startIcon={<Refresh />} onClick={retry}>Retry</Button>}>
-            {error}
-          </Alert>
-        )}
+      <Container className="document-intake-content">
+        <Box className="document-intake-hero">
+          <Stack className="document-intake-heading" direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }}>
+            <Box className="hero-copy">
+              <Typography className="hero-eyebrow">DOCUMENT INTAKE WORKSPACE</Typography>
+              <Typography variant="h4" component="h1">Make every document easier to understand.</Typography>
+              <Typography className="panel-description">
+                Extract the details that matter, then review every result against its source.
+              </Typography>
+              <Stack className="hero-actions" direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
+                <Button component="a" href="#document-upload" variant="contained">
+                  Start with a document
+                </Button>
+                <Button variant="outlined" onClick={() => setSampleDialogOpen(true)} disabled={loading}>
+                  Explore sample files
+                </Button>
+              </Stack>
+              <Chip label="Local extraction · Demo tenant" variant="outlined" />
+            </Box>
+            <Box className="hero-visual" aria-hidden="true">
+              <Paper className="hero-document-card" elevation={0}>
+                <Stack className="hero-card-top" direction="row" alignItems="center" spacing={1.5}>
+                  <Box className="hero-file-icon"><InsertDriveFile /></Box>
+                  <Box>
+                    <Typography className="hero-kicker">DOCUMENT PREVIEW</Typography>
+                    <Typography className="hero-doc-title">Verified details</Typography>
+                  </Box>
+                  <Chip label="READY" size="small" />
+                </Stack>
+                <Divider className="hero-card-divider" />
+                <Stack className="hero-preview-rows" spacing={1.75}>
+                  <Box className="hero-preview-row"><span>Document type</span><i className="hero-preview-value short" /></Box>
+                  <Box className="hero-preview-row"><span>Key information</span><i className="hero-preview-value" /></Box>
+                  <Box className="hero-preview-row"><span>Source evidence</span><i className="hero-preview-value medium" /></Box>
+                </Stack>
+                <Box className="hero-source-note"><span /> Every result stays connected to its source</Box>
+              </Paper>
+              <Paper className="hero-format-card" elevation={0}>
+                <PictureAsPdf />
+                <span>PDF · DOCX · Images</span>
+              </Paper>
+            </Box>
+          </Stack>
+        </Box>
+
+        {error && <Alert severity="error" className="intake-message" onClose={() => setError('')}>{error}</Alert>}
+        {notice && <Alert severity="success" className="intake-message" onClose={() => setNotice('')}>{notice}</Alert>}
 
         <Box className="intake-grid">
-          <Paper className="intake-panel" elevation={0} component="section">
-            <Typography variant="h5" component="h1" fontWeight={700}>Loan application</Typography>
-            <Typography className="panel-description">Enter the application details and choose a payslip or document package.</Typography>
+          <Paper className="intake-panel" id="document-upload">
+            <Typography variant="h5" component="h2">Upload a document</Typography>
+            <Typography className="panel-description">
+              Upload one file or a batch. Files are processed in memory; extracted results are retained for {usage?.retentionDays ?? 30} days.
+            </Typography>
 
-            <Stack spacing={2} className="application-form">
-              <TextField
-                label="Full name"
-                value={application.fullName}
-                onChange={(event) => updateApplication('fullName', event.target.value)}
-                error={Boolean(applicationErrors.fullName)}
-                helperText={applicationErrors.fullName || ' '}
-                required
-              />
-              <TextField
-                label="Employer"
-                value={application.employer}
-                onChange={(event) => updateApplication('employer', event.target.value)}
-                error={Boolean(applicationErrors.employer)}
-                helperText={applicationErrors.employer || ' '}
-                required
-              />
-              <TextField
-                label="Declared monthly income"
-                type="number"
-                value={Number.isNaN(application.declaredMonthlyIncome) ? '' : application.declaredMonthlyIncome}
-                onChange={(event) => updateApplication('declaredMonthlyIncome', event.target.value)}
-                error={Boolean(applicationErrors.declaredMonthlyIncome)}
-                helperText={applicationErrors.declaredMonthlyIncome || ' '}
-                inputProps={{ min: 0, step: 0.01 }}
-                required
-              />
-              <TextField
-                label="Declared monthly debt payments"
-                type="number"
-                value={Number.isNaN(application.declaredMonthlyDebtPayments) ? '' : application.declaredMonthlyDebtPayments}
-                onChange={(event) => updateApplication('declaredMonthlyDebtPayments', event.target.value)}
-                error={Boolean(applicationErrors.declaredMonthlyDebtPayments)}
-                helperText={applicationErrors.declaredMonthlyDebtPayments || ' '}
-                inputProps={{ min: 0, step: 0.01 }}
-                required
-              />
-              <TextField
-                label="Requested amount"
-                type="number"
-                value={Number.isNaN(application.requestedAmount) ? '' : application.requestedAmount}
-                onChange={(event) => updateApplication('requestedAmount', event.target.value)}
-                error={Boolean(applicationErrors.requestedAmount)}
-                helperText={applicationErrors.requestedAmount || ' '}
-                inputProps={{ min: 0.01, step: 0.01 }}
-                required
-              />
-              <TextField
-                label="Term in months"
-                type="number"
-                value={Number.isNaN(application.termMonths) ? '' : application.termMonths}
-                onChange={(event) => updateApplication('termMonths', event.target.value)}
-                error={Boolean(applicationErrors.termMonths)}
-                helperText={applicationErrors.termMonths || ' '}
-                inputProps={{ min: 1, step: 1 }}
-                required
-              />
+            <Box
+              className={`drop-zone${dragActive ? ' drop-zone-active' : ''}`}
+              onDragEnter={(event) => { event.preventDefault(); setDragActive(true) }}
+              onDragOver={(event) => event.preventDefault()}
+              onDragLeave={(event) => { event.preventDefault(); setDragActive(false) }}
+              onDrop={handleDrop}
+            >
+              <UploadFile fontSize="large" />
+              <Typography variant="subtitle1">Drag and drop files here</Typography>
+              <Typography className="muted-text">PDF, PNG, JPG, or DOCX · Up to 5 MB each · 50 PDF pages</Typography>
+              <Button component="label" variant="outlined">
+                Browse files
+                <input
+                  hidden
+                  multiple
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.docx,application/pdf,image/png,image/jpeg,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  onChange={handleBrowse}
+                />
+              </Button>
+              <Button variant="text" onClick={() => setSampleDialogOpen(true)} disabled={loading}>
+                Choose a sample
+              </Button>
+            </Box>
 
-              <Box className="document-upload">
+            {files.length > 0 && (
+              <Stack className="selected-files" spacing={1}>
+                <Typography variant="subtitle2">{files.length} selected {files.length === 1 ? 'file' : 'files'}</Typography>
+                {files.map((file, index) => (
+                  <Stack key={`${file.name}-${index}`} className="selected-file" direction="row" spacing={1} alignItems="center">
+                    <InsertDriveFile fontSize="small" />
+                    <Typography noWrap>{file.name}</Typography>
+                    <Typography className="muted-text">{(file.size / 1024 / 1024).toFixed(2)} MB</Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+
+            <Stack spacing={2} className="upload-options">
+              <TextField
+                select
+                label="Document type"
+                value={documentType}
+                onChange={(event) => {
+                  setDocumentType(event.target.value as 'auto' | IntakeDocumentType)
+                  setTemplateId('')
+                }}
+                fullWidth
+              >
+                {DOCUMENT_TYPE_OPTIONS.map((option) => (
+                  <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                label="Reusable field template"
+                value={templateId}
+                onChange={(event) => {
+                  const selected = templates.find((template) => template._id === event.target.value)
+                  setTemplateId(event.target.value)
+                  if (selected) {
+                    setDocumentType(selected.documentType)
+                    setFieldsToFind(selected.fields.join(', '))
+                  }
+                }}
+                fullWidth
+              >
+                <MenuItem value="">No template</MenuItem>
+                {templates.map((template) => (
+                  <MenuItem key={template._id} value={template._id}>
+                    {template.name} · {template.documentType}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                label="Fields to find (optional)"
+                placeholder="Invoice number, due date, total"
+                value={fieldsToFind}
+                onChange={(event) => setFieldsToFind(event.target.value)}
+                helperText="Separate field names with commas. Missing values stay missing."
+                fullWidth
+              />
+              <Stack direction="row" spacing={1} flexWrap="wrap">
                 <Button
                   variant="outlined"
-                  startIcon={<UploadFile />}
-                  className="upload-button"
+                  startIcon={<Add />}
                   onClick={() => {
-                    setSelectedSampleId(documentFile ? selectedSampleId : samples[0]?.id || '')
-                    setDocumentPickerOpen(true)
+                    setTemplateType(documentType === 'auto' ? 'invoice' : documentType)
+                    setTemplateFieldsText(fieldsToFind)
+                    setTemplateDialogOpen(true)
                   }}
-                  disabled={loadingSamples}
                 >
-                  Choose document
+                  Save as template
                 </Button>
-                <Typography className="upload-file-name">
-                  {documentFile ? documentFile.name : 'Select a document from the test library'}
-                </Typography>
-              </Box>
-
-              <Box
-                className={`package-drop-zone ${dragActive ? 'drag-active' : ''}`}
-                onDragEnter={(event) => {
-                  event.preventDefault()
-                  setDragActive(true)
-                }}
-                onDragLeave={() => setDragActive(false)}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={handlePackageDrop}
-              >
-                <UploadFile />
-                <Typography fontWeight={700}>Drag and drop a document package</Typography>
-                <Typography variant="caption">Choose 1–3 PDF files. Each file is checked for duplicates.</Typography>
-                <Button component="label" variant="outlined" size="small">
-                  Browse PDFs
-                  <input
-                    hidden
-                    multiple
-                    accept=".pdf,application/pdf"
-                    type="file"
-                    onChange={handlePackageInput}
-                  />
+                <Button
+                  variant="contained"
+                  startIcon={analyzing ? <CircularProgress size={18} color="inherit" /> : <UploadFile />}
+                  disabled={files.length === 0 || analyzing}
+                  onClick={() => void analyzeFiles()}
+                >
+                  {analyzing ? 'Analyzing…' : 'Analyze'}
                 </Button>
+              </Stack>
+            </Stack>
+
+            <Divider className="panel-divider" />
+            <Stack className="usage-summary" direction="row" justifyContent="space-between" spacing={2}>
+              <Box>
+                <Typography variant="caption">This month</Typography>
+                <Typography variant="subtitle2">{usage?.pagesProcessed ?? 0} pages · {usage?.documentsProcessed ?? 0} documents</Typography>
               </Box>
-
-              {packageFiles.length > 0 && (
-                <Stack spacing={1} className="package-file-list">
-                  {packageFiles.map((file, index) => (
-                    <Stack key={`${file.name}-${index}`} direction="row" spacing={1} alignItems="center">
-                      <Typography className="package-file-name">{file.name}</Typography>
-                      <TextField
-                        select
-                        label="Document type"
-                        value={packageTypes[index] || 'payslip'}
-                        onChange={(event) => updatePackageType(index, event.target.value as PackageDocumentType)}
-                        size="small"
-                      >
-                        <MenuItem value="payslip">Payslip</MenuItem>
-                        <MenuItem value="identity">Identity</MenuItem>
-                        <MenuItem value="bank_statement">Bank statement</MenuItem>
-                      </TextField>
-                    </Stack>
-                  ))}
-                </Stack>
-              )}
-
-              <Button
-                variant="contained"
-                size="large"
-                startIcon={analyzing ? <CircularProgress size={18} color="inherit" /> : <Description />}
-                onClick={() => void runAnalysis()}
-                disabled={Boolean(disabledReason)}
-              >
-                {analyzing ? 'Analyzing…' : 'Analyze'}
-              </Button>
-              {actorRole === 'Applicant' && (
-                <Stack direction="row" spacing={1} flexWrap="wrap">
-                  <Button variant="outlined" onClick={() => void saveDraft()} disabled={workflowBusy || hasApplicationErrors}>
-                    Save draft
-                  </Button>
-                  {intakeCase && (packageFiles.length > 0 || documentFile) && (
-                    <Button variant="outlined" onClick={() => void uploadDocument()} disabled={workflowBusy}>
-                      Upload document
-                    </Button>
-                  )}
-                </Stack>
-              )}
-              {disabledReason && (
-                <Typography className="disabled-reason" aria-live="polite">{disabledReason}</Typography>
-              )}
+              <Box textAlign="right">
+                <Typography variant="caption">Retention</Typography>
+                <Typography variant="subtitle2">{usage?.retentionDays ?? 30} days</Typography>
+              </Box>
             </Stack>
           </Paper>
 
-          <Paper className="intake-panel" elevation={0} component="section">
-            <Typography variant="h5" component="h2" fontWeight={700}>Analysis result</Typography>
-            {!intakeCase ? (
-              <Typography className="empty-result">Choose a document and analyze the application.</Typography>
+          <Paper className="intake-panel results-panel">
+            <Stack className="results-heading" direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={1}>
+              <Box>
+                <Typography variant="h5" component="h2">Review results</Typography>
+                <Typography className="panel-description">Check each value against its source before exporting.</Typography>
+              </Box>
+              {analysis && (
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Chip label={`${analysis.pageCount ?? '—'} pages`} size="small" />
+                  <TextField
+                    select
+                    size="small"
+                    label="Type"
+                    value={analysis.documentType}
+                    disabled={busyAction === 'document-type'}
+                    onChange={(event) => void changeAnalysisType(event.target.value as 'auto' | IntakeDocumentType)}
+                  >
+                    {DOCUMENT_TYPE_OPTIONS.filter((option) => option.value !== 'auto').map((option) => (
+                      <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                    ))}
+                  </TextField>
+                </Stack>
+              )}
+            </Stack>
+
+            {!analysis ? (
+              <Box className="empty-result">
+                {loading ? <CircularProgress /> : <><InsertDriveFile /><Typography variant="h6">Your results will appear here</Typography><Typography>Choose a file or sample, then analyze it.</Typography></>}
+              </Box>
             ) : (
-              <Stack spacing={2} className="analysis-result">
-                <Paper className="summary-card" elevation={0}>
-                  <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
-                    <Chip
-                      icon={statusIcon(intakeCase.summary?.status || 'Needs review')}
-                      label={intakeCase.summary?.status || 'Workflow case'}
-                      color={statusChipColor(intakeCase.summary?.status || 'Needs review')}
-                      className="summary-status"
-                    />
-                    <Typography><strong>{intakeCase.summary?.findingCount || 0}</strong> findings</Typography>
-                    <Typography><strong>{Math.round((intakeCase.summary?.overallConfidence || 0) * 100)}%</strong> overall confidence</Typography>
-                    <Typography>Workflow status: <strong>{intakeCase.status}</strong></Typography>
-                  </Stack>
-                </Paper>
-
-                {intakeCase.summary && actorRole !== 'Applicant' && (
-                  <Stack direction="row" spacing={1} flexWrap="wrap" className="report-actions">
-                    <Button
-                      variant="outlined"
-                      startIcon={exportingReport ? <CircularProgress size={18} color="inherit" /> : <PictureAsPdf />}
-                      onClick={() => void exportReport()}
-                      disabled={exportingReport || savingReport}
-                    >
-                      {exportingReport ? 'Exporting…' : 'Export PDF'}
-                    </Button>
-                    {['LoanOfficer', 'Admin'].includes(actorRole || '') && (
-                      <Button
-                        variant="contained"
-                        startIcon={savingReport ? <CircularProgress size={18} color="inherit" /> : <SaveAlt />}
-                        onClick={() => void saveReport()}
-                        disabled={exportingReport || savingReport}
-                      >
-                        {savingReport ? 'Saving…' : 'Save to document list'}
-                      </Button>
-                    )}
-                  </Stack>
-                )}
-
-                {intakeCase.summary && (
-                  <>
-                <TableContainer className="comparison-table">
-                  <Table size="small" aria-label="Declared versus extracted values">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Field</TableCell>
-                        <TableCell>Declared</TableCell>
-                        <TableCell>Extracted</TableCell>
-                        <TableCell>Status</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {intakeCase.comparisons?.map((comparison) => (
-                        <TableRow key={comparison.field}>
-                          <TableCell>{comparison.label}</TableCell>
-                          <TableCell>{formatComparisonValue(comparison.field, comparison.declared)}</TableCell>
-                          <TableCell>{formatComparisonValue(comparison.field, comparison.extracted)}</TableCell>
-                          <TableCell>
-                            <Chip
-                              label={comparison.status.charAt(0).toUpperCase() + comparison.status.slice(1)}
-                              size="small"
-                              color={comparisonChipColor(comparison.status)}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-
-                <Box>
-                  <Typography variant="h6" fontWeight={700}>Findings</Typography>
-                  <Stack spacing={1} mt={1}>
-                    {(intakeCase.findings?.length || 0) === 0 ? (
-                      <Alert severity="success">No findings. The document is clear.</Alert>
-                    ) : intakeCase.findings?.map((finding, index) => (
-                      <Alert key={`${finding.code}-${index}`} severity={finding.severity === 'blocked' ? 'error' : 'warning'}>
-                        <Typography fontWeight={700}>{finding.title}</Typography>
-                        <Typography variant="body2">{finding.message}</Typography>
-                        {finding.resolution && (
-                          <Typography variant="body2">
-                            {finding.resolution.status}: {finding.resolution.reason}
-                          </Typography>
-                        )}
-                      </Alert>
-                    ))}
-                  </Stack>
-                </Box>
-
-                <Box>
-                  <Typography variant="h6" fontWeight={700}>Extracted fields</Typography>
-                  {intakeCase.packageDocuments && intakeCase.packageDocuments.length > 0 && (
-                    <Alert severity="info" className="package-summary">
-                      Package documents: {intakeCase.packageDocuments
-                        .map((document) => `${document.fileName} (${document.documentType})`)
-                        .join(', ')}
-                    </Alert>
-                  )}
-                  <Box className="extracted-and-source-layout">
-                    <Stack spacing={1} mt={1} className="extracted-fields">
-                      {Object.entries(intakeCase.extracted || {}).map(([name, field]) => (
-                        <Accordion
-                          key={name}
-                          className={`extracted-field ${highlightedFieldName === name ? 'field-selected' : ''}`}
-                          elevation={0}
-                        >
-                          <AccordionSummary
-                            expandIcon={<ExpandMore />}
-                            aria-controls={`${name}-content`}
-                            id={`${name}-header`}
-                            onClick={() => setHighlightedFieldName(name)}
-                          >
-                            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" width="100%">
-                              <Typography className="field-name">{FIELD_LABELS[name] || name}</Typography>
-                              <Typography className="field-value">{formatFieldValue(name, field.value)}</Typography>
-                              <Chip label={`${Math.round(field.confidence * 100)}% confidence`} size="small" />
-                            </Stack>
-                          </AccordionSummary>
-                          <AccordionDetails id={`${name}-content`}>
-                            <Typography className="field-meta">
-                              Source: {field.sourceDoc}
-                              {field.sourceFileName ? ` · ${field.sourceFileName}` : ''}
-                            </Typography>
-                            <Typography className="field-evidence">{field.evidence}</Typography>
-                          </AccordionDetails>
-                        </Accordion>
-                      ))}
-                    </Stack>
-
-                    <Paper className="source-viewer-panel" elevation={0}>
-                      {highlightedField && sourceViewerUrl ? (
-                        <>
-                          <Typography variant="h6" fontWeight={700}>
-                            Source: {FIELD_LABELS[highlightedFieldName] || highlightedFieldName}
-                          </Typography>
-                          <Typography className="source-viewer-evidence">
-                            Highlighted evidence: {highlightedField.sourceSearchText || highlightedField.evidence}
-                          </Typography>
-                          <iframe
-                            key={sourceViewerUrl}
-                            className="source-pdf-frame"
-                            title={`PDF source for ${FIELD_LABELS[highlightedFieldName] || highlightedFieldName}`}
-                            src={sourceViewerUrl}
-                          />
-                        </>
-                      ) : (
-                        <Typography className="source-viewer-empty">
-                          Click an extracted field to highlight its source in the PDF.
-                        </Typography>
-                      )}
-                    </Paper>
+              <>
+                <Stack className="analysis-meta" direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+                  <Box>
+                    <Typography variant="subtitle1" className="analysis-filename">{analysis.fileName}</Typography>
+                    <Typography className="muted-text">
+                      Detected {analysis.detectedDocumentType} · {analysis.fields.length} fields · {analysis.tables.length} tables
+                    </Typography>
                   </Box>
-                </Box>
-                  </>
+                  <Stack direction="row" spacing={1} flexWrap="wrap">
+                    <Button size="small" startIcon={<SaveAlt />} onClick={() => void saveToList()} disabled={hasPendingFieldEdits || busyAction === 'save-report'}>
+                      Save report
+                    </Button>
+                    <Button size="small" startIcon={<PictureAsPdf />} onClick={() => void exportAnalysis('pdf')} disabled={hasPendingFieldEdits || busyAction === 'export-pdf'}>PDF</Button>
+                    <Button size="small" onClick={() => void exportAnalysis('json')} disabled={hasPendingFieldEdits || busyAction === 'export-json'}>JSON</Button>
+                    <Button size="small" onClick={() => void exportAnalysis('csv')} disabled={hasPendingFieldEdits || busyAction === 'export-csv'}>CSV</Button>
+                  </Stack>
+                </Stack>
+                {hasPendingFieldEdits && (
+                  <Alert severity="warning" className="pending-review-alert">
+                    Confirm edited field values before exporting or saving a report.
+                  </Alert>
                 )}
 
-                <Paper className="workflow-panel" elevation={0}>
-                  <Typography variant="h6" fontWeight={700}>Workflow</Typography>
-                  <Typography className="workflow-status">Status: {intakeCase.status}</Typography>
-                  {actorRole === 'LoanOfficer' && intakeCase.documentChecklist && (
-                    <Alert severity="info">
-                      Document checklist: {intakeCase.documentChecklist
-                        .map((item) => `${item.label}: ${item.complete ? 'Complete' : 'Missing'}`)
-                        .join(' · ')}
-                    </Alert>
-                  )}
-                  {intakeCase.underwriting?.recommendation && (
-                    <Alert severity="info">
-                      Underwriting recommendation: {intakeCase.underwriting.recommendation}
-                      {intakeCase.underwriting.rationale && ` — ${intakeCase.underwriting.rationale}`}
-                    </Alert>
-                  )}
-                  {intakeCase.approvalRecords?.map((record, index) => (
-                    <Alert key={`${record.approverName}-${index}`} severity="success">
-                      {record.approverName}: {record.decision}
-                      {record.comment && ` — ${record.comment}`}
-                    </Alert>
-                  ))}
+                <Tabs
+                  value={activeTab}
+                  onChange={(_event, value: ResultTab) => setActiveTab(value)}
+                  variant="scrollable"
+                  allowScrollButtonsMobile
+                  className="result-tabs"
+                >
+                  {RESULT_TABS.map((tab) => <Tab key={tab} label={tab} value={tab} />)}
+                </Tabs>
 
-                  {actorRole === 'Applicant' && (
-                    <Stack spacing={1}>
-                      {intakeCase.requestedItems && intakeCase.requestedItems.length > 0 && (
-                        <Alert severity="warning">
-                          Requested items: {intakeCase.requestedItems.join(', ')}
-                        </Alert>
-                      )}
-                      {intakeCase.status === 'Draft' && (
-                        <Button variant="contained" onClick={() => void runWorkflowAction('submit')} disabled={workflowBusy}>
-                          Submit
-                        </Button>
-                      )}
-                      {intakeCase.status === 'ReturnedForInfo' && (
-                        <Stack direction="row" spacing={1} flexWrap="wrap">
-                          <Button variant="outlined" onClick={() => void runWorkflowAction('replyInfo')} disabled={workflowBusy}>
-                            Reply to request
-                          </Button>
-                          <Button variant="contained" onClick={() => void runWorkflowAction('resubmit')} disabled={workflowBusy}>
-                            Resubmit
-                          </Button>
-                        </Stack>
-                      )}
+                <Box className="result-content">
+                  {activeTab === 'Summary' && (
+                    <Stack spacing={2}>
+                      <Box className="summary-grid">
+                        <Card className="summary-card"><CardContent><Typography variant="caption">Document type</Typography><Typography variant="h6">{analysis.documentType}</Typography><Typography className="muted-text">{displayConfidence(analysis.documentTypeConfidence)}</Typography></CardContent></Card>
+                        <Card className="summary-card"><CardContent><Typography variant="caption">Extracted fields</Typography><Typography variant="h6">{analysis.fields.length}</Typography><Typography className="muted-text">{analysis.fields.filter((field) => field.value !== null && field.value !== '').length} values found</Typography></CardContent></Card>
+                        <Card className="summary-card"><CardContent><Typography variant="caption">Source pages</Typography><Typography variant="h6">{analysis.pageCount ?? 'Unavailable'}</Typography><Typography className="muted-text">{analysis.pages.some((page) => page.extractionMode === 'ocr') ? 'OCR used for scanned content' : 'Text extraction'}</Typography></CardContent></Card>
+                      </Box>
+                      <Paper className="summary-excerpt">
+                        <Typography variant="subtitle2">Document text preview</Typography>
+                        <Typography className="full-text-preview">{analysis.fullText.slice(0, 1200) || 'No readable text was found.'}</Typography>
+                        {analysis.fullText.length > 1200 && <Typography className="muted-text">Preview truncated. Open Full text to review all extracted content.</Typography>}
+                      </Paper>
                     </Stack>
                   )}
 
-                  {actorRole === 'LoanOfficer' && (
-                    <Stack direction="row" spacing={1} flexWrap="wrap">
-                      {['Submitted', 'InReview'].includes(intakeCase.status) && (
-                        <Button variant="outlined" onClick={() => void runWorkflowAction('requestInfo', {
-                          requestedItems: workflowConditions.split(',').map((item) => item.trim()).filter(Boolean),
-                        })} disabled={workflowBusy}>
-                          Request info
-                        </Button>
-                      )}
-                      {intakeCase.status === 'Submitted' && (
-                        <Button variant="contained" onClick={() => void runWorkflowAction('verifyDocuments')} disabled={workflowBusy}>
-                          Verify documents
-                        </Button>
-                      )}
-                      {intakeCase.status === 'InReview' && (
-                        <Button variant="contained" onClick={() => void runWorkflowAction('forwardToUnderwriting')} disabled={workflowBusy}>
-                          Forward to Underwriting
-                        </Button>
-                      )}
-                    </Stack>
-                  )}
-
-                  {actorRole === 'Underwriter' && intakeCase.status === 'Underwriting' && (
-                    <Stack spacing={1}>
-                      <TextField
-                        select
-                        label="Finding"
-                        value={workflowFindingCode}
-                        onChange={(event) => setWorkflowFindingCode(event.target.value)}
-                        size="small"
-                      >
-                        {intakeCase.findings?.map((finding) => (
-                          <MenuItem key={finding.code} value={finding.code}>{finding.title}</MenuItem>
+                  {activeTab === 'Fields' && (
+                    <Box className="field-source-layout">
+                      <Stack spacing={1.5} className="field-list">
+                        {analysis.fields.length === 0 && <Typography className="muted-text">No key-value fields were detected. Add fields to find and analyze again.</Typography>}
+                        {analysis.fields.map((field, index) => (
+                          <Card
+                            key={`${field.label}-${index}`}
+                            className={`field-card${highlightedFieldIndex === index ? ' field-selected' : ''}`}
+                            onClick={() => setHighlightedFieldIndex(index)}
+                          >
+                            <CardContent>
+                              <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+                                <Typography variant="subtitle2">{field.label}</Typography>
+                                <Chip
+                                  size="small"
+                                  label={field.confirmed ? 'Confirmed' : displayConfidence(field.confidence)}
+                                  color={field.confirmed ? 'success' : field.confidence !== null && field.confidence < 0.75 ? 'warning' : 'default'}
+                                />
+                              </Stack>
+                              <TextField
+                                className="field-edit"
+                                value={fieldDrafts[index] ?? ''}
+                                onClick={(event) => event.stopPropagation()}
+                                onChange={(event) => setFieldDrafts((previous) => previous.map((value, fieldIndex) => fieldIndex === index ? event.target.value : value))}
+                                fullWidth
+                                size="small"
+                                label={field.value === null ? 'Missing value' : 'Value'}
+                              />
+                              {field.originalValue !== null && textValue(field.originalValue) !== textValue(field.value) && (
+                                <Typography className="field-original">Original: {textValue(field.originalValue)}</Typography>
+                              )}
+                              <Typography className="field-source">
+                                {field.sourcePage ? `Page ${field.sourcePage}` : 'Page unavailable'}
+                                {field.sourceText ? ` · ${field.sourceText}` : ' · No source text found'}
+                              </Typography>
+                              <Button
+                                size="small"
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  void confirmField(index)
+                                }}
+                                disabled={busyAction === `field-${index}` || (field.confirmed && fieldDrafts[index] === textValue(field.value))}
+                              >
+                                {field.confirmed ? 'Update confirmation' : 'Confirm value'}
+                              </Button>
+                            </CardContent>
+                          </Card>
                         ))}
-                      </TextField>
-                      <Stack direction="row" spacing={1} flexWrap="wrap">
-                        <Button
-                          variant="outlined"
-                          onClick={() => void runWorkflowAction('resolveFinding', { findingCode: workflowFindingCode })}
-                          disabled={workflowBusy || !workflowFindingCode}
-                        >
-                          Resolve finding
-                        </Button>
-                        <Button
-                          variant="outlined"
-                          onClick={() => void runWorkflowAction('overrideFinding', { findingCode: workflowFindingCode })}
-                          disabled={workflowBusy || !workflowFindingCode}
-                        >
-                          Override finding
-                        </Button>
                       </Stack>
-                      <Stack direction="row" spacing={1} flexWrap="wrap">
-                        <Button variant="contained" onClick={() => void runWorkflowAction('recommendApprove')} disabled={workflowBusy}>
-                          Recommend approve
-                        </Button>
-                        <Button variant="contained" onClick={() => void runWorkflowAction('recommendDecline')} disabled={workflowBusy}>
-                          Recommend decline
-                        </Button>
-                        <Button
-                          variant="contained"
-                          onClick={() => void runWorkflowAction('recommendApproveWithConditions', {
-                            conditions: workflowConditions.split(',').map((item) => item.trim()).filter(Boolean),
-                          })}
-                          disabled={workflowBusy}
-                        >
-                          Recommend with conditions
-                        </Button>
-                      </Stack>
+                      <Paper className="source-viewer-panel">
+                        <Typography variant="subtitle2">Source evidence</Typography>
+                        {highlightedField ? (
+                          <>
+                            <Typography className="source-viewer-evidence">
+                              {highlightedField.sourcePage ? `Page ${highlightedField.sourcePage}` : 'Page unavailable'}
+                              {highlightedField.sourceText ? ' · Matching source text:' : ' · No matching source text was detected.'}
+                            </Typography>
+                            {highlightedField.sourceText && (
+                              <Typography className="highlighted-source-text">
+                                <mark>{highlightedField.sourceText}</mark>
+                              </Typography>
+                            )}
+                            {previewUrl && isPdf && (
+                              <iframe
+                                className="source-preview"
+                                title={`${analysis.fileName} source preview`}
+                                src={`${previewUrl}#page=${highlightedField.sourcePage || 1}&search=${encodeURIComponent(highlightedField.sourceText || '')}`}
+                              />
+                            )}
+                            {previewUrl && isImage && (
+                              <img className="source-image" src={previewUrl} alt={`Source document ${analysis.fileName}`} />
+                            )}
+                            {(!previewUrl || (!isPdf && !isImage)) && (
+                              <Box className="source-text-preview">
+                                <Typography variant="caption">Saved source excerpt</Typography>
+                                <Typography>{highlightedPage?.text || highlightedField.sourceText || 'Source content is not available for this saved analysis.'}</Typography>
+                              </Box>
+                            )}
+                          </>
+                        ) : (
+                          <Box className="source-viewer-empty">Select a field to see its page and evidence.</Box>
+                        )}
+                      </Paper>
+                    </Box>
+                  )}
+
+                  {activeTab === 'Tables' && (
+                    <Stack spacing={2}>
+                      {analysis.tables.length === 0 && <Typography className="muted-text">No tables were detected in this document.</Typography>}
+                      {analysis.tables.map((table, tableIndex) => (
+                        <Paper className="table-result" key={`table-${tableIndex}`}>
+                          <Stack direction="row" justifyContent="space-between" className="table-caption">
+                            <Typography variant="subtitle2">Table {tableIndex + 1}</Typography>
+                            <Typography className="muted-text">{table.pageNumber ? `Page ${table.pageNumber}` : 'Page unavailable'}</Typography>
+                          </Stack>
+                          <TableContainer>
+                            <Table size="small">
+                              <TableHead><TableRow>{table.headers.map((header, index) => <TableCell key={`${header}-${index}`}>{header}</TableCell>)}</TableRow></TableHead>
+                              <TableBody>{table.rows.map((row, rowIndex) => <TableRow key={`row-${rowIndex}`}>{row.map((cell, index) => <TableCell key={`cell-${rowIndex}-${index}`}>{cell}</TableCell>)}</TableRow>)}</TableBody>
+                            </Table>
+                          </TableContainer>
+                        </Paper>
+                      ))}
                     </Stack>
                   )}
 
-                  {actorRole === 'Approver' && intakeCase.status === 'PendingApproval' && (
-                    <Stack spacing={1}>
-                      <FormControlLabel
-                        control={<Checkbox checked={signatureConfirmed} onChange={(event) => setSignatureConfirmed(event.target.checked)} />}
-                        label="Confirm e-signature"
-                      />
-                      <Stack direction="row" spacing={1} flexWrap="wrap">
-                        <Button
-                          variant="contained"
-                          onClick={() => void runWorkflowAction('approve', { signatureConfirmed })}
-                          disabled={workflowBusy || !signatureConfirmed}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          variant="contained"
-                          color="error"
-                          onClick={() => void runWorkflowAction('reject', { signatureConfirmed })}
-                          disabled={workflowBusy || !signatureConfirmed}
-                        >
-                          Reject
-                        </Button>
-                        <Button variant="outlined" onClick={() => void runWorkflowAction('sendBackToUnderwriter')} disabled={workflowBusy}>
-                          Send back
-                        </Button>
-                      </Stack>
+                  {activeTab === 'Full text' && (
+                    <Stack spacing={1.5} className="full-text-pages">
+                      {analysis.pages.map((page, index) => (
+                        <Paper className="text-page" key={`page-${page.pageNumber ?? index}`}>
+                          <Stack direction="row" justifyContent="space-between" alignItems="center">
+                            <Typography variant="subtitle2">{page.pageNumber ? `Page ${page.pageNumber}` : 'Page unavailable'}</Typography>
+                            <Chip size="small" label={page.extractionMode === 'ocr' ? 'OCR' : 'Text'} />
+                          </Stack>
+                          <Typography component="pre">{page.text || 'No readable text found on this page.'}</Typography>
+                        </Paper>
+                      ))}
                     </Stack>
                   )}
+                </Box>
 
-                  {actorRole !== 'Admin' && actorRole !== 'Applicant' && (
+                <Paper className="ask-document">
+                  <Typography variant="subtitle1">Ask this document</Typography>
+                  <Typography className="muted-text">Answers quote matching source text. If no evidence is found, the answer says so.</Typography>
+                  <Box component="form" onSubmit={(event) => void askQuestion(event)} className="question-form">
                     <TextField
-                      label="Reason / reply"
-                      value={workflowReason}
-                      onChange={(event) => setWorkflowReason(event.target.value)}
-                      fullWidth
+                      value={question}
+                      onChange={(event) => setQuestion(event.target.value)}
+                      label="Ask a question"
+                      placeholder="What is the invoice number?"
                       size="small"
-                    />
-                  )}
-                  {actorRole === 'LoanOfficer' && (
-                    <TextField
-                      label="Requested items (comma separated)"
-                      value={workflowConditions}
-                      onChange={(event) => setWorkflowConditions(event.target.value)}
                       fullWidth
-                      size="small"
+                      inputProps={{ maxLength: 500 }}
                     />
-                  )}
-                  {actorRole === 'Underwriter' && (
-                    <TextField
-                      label="Conditions (comma separated)"
-                      value={workflowConditions}
-                      onChange={(event) => setWorkflowConditions(event.target.value)}
-                      fullWidth
-                      size="small"
-                    />
-                  )}
-                  {actorRole === 'Applicant' && intakeCase.status === 'ReturnedForInfo' && (
-                    <TextField
-                      label="Reply"
-                      value={workflowReason}
-                      onChange={(event) => setWorkflowReason(event.target.value)}
-                      fullWidth
-                      size="small"
-                    />
+                    <Button type="submit" variant="outlined" disabled={!question.trim() || busyAction === 'question'}>
+                      {busyAction === 'question' ? <CircularProgress size={18} /> : 'Ask'}
+                    </Button>
+                  </Box>
+                  {answer && (
+                    <Alert severity={answer.citation ? 'info' : 'warning'} className="question-answer">
+                      <Typography>{answer.answer}</Typography>
+                      {answer.citation && (
+                        <Typography variant="caption">
+                          {'page' in answer.citation ? `Source: page ${answer.citation.page}` : answer.citation.location}
+                        </Typography>
+                      )}
+                    </Alert>
                   )}
                 </Paper>
-
-                <Box>
-                  <Typography variant="h6" fontWeight={700}>Audit timeline</Typography>
-                  <Stack spacing={1} mt={1}>
-                    {intakeCase.audit?.map((entry, index) => (
-                      <Alert key={`${entry.action}-${index}`} severity="info">
-                        <Typography fontWeight={700}>{entry.action}</Typography>
-                        <Typography variant="body2">
-                          {entry.actorName || entry.actor} · {entry.from || ''} → {entry.to || ''}
-                        </Typography>
-                        {entry.reason && <Typography variant="body2">{entry.reason}</Typography>}
-                      </Alert>
-                    ))}
-                  </Stack>
-                </Box>
-              </Stack>
+              </>
             )}
           </Paper>
         </Box>
 
-        <Paper className="workflow-case-panel" elevation={0} component="section">
-          <Typography variant="h5" component="h2" fontWeight={700}>Workflow cases</Typography>
-          <Typography className="panel-description">Open a case to view role-specific actions and status.</Typography>
-          {intakeCases.length === 0 ? (
-            <Typography className="empty-document-list">No cases are available for this role.</Typography>
-          ) : (
-            <TableContainer className="document-list-table">
-              <Table size="small" aria-label="Workflow cases">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Applicant</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell>Version</TableCell>
-                    <TableCell align="right">Action</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {intakeCases.map((item) => (
-                    <TableRow key={item.publicId}>
-                      <TableCell>{item.application.fullName}</TableCell>
-                      <TableCell>{item.status}</TableCell>
-                      <TableCell>{item.version || 1}</TableCell>
-                      <TableCell align="right">
-                        <Button size="small" onClick={() => void selectCase(item.publicId)}>Open</Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-        </Paper>
-
-        {actorRole === 'Admin' && (
-          <Paper className="admin-panel" elevation={0} component="section">
-            <Typography variant="h5" component="h2" fontWeight={700}>Admin controls</Typography>
-
-            {intakeSettings && (
-              <Stack spacing={2} className="admin-settings">
-                <Typography variant="h6" fontWeight={700}>Rule thresholds</Typography>
-                <TextField
-                  label="Income mismatch threshold"
-                  type="number"
-                  value={intakeSettings.incomeMismatchThreshold}
-                  onChange={(event) => setIntakeSettings({
-                    ...intakeSettings,
-                    incomeMismatchThreshold: Number(event.target.value),
-                  })}
-                  inputProps={{ min: 0, max: 1, step: 0.01 }}
-                  size="small"
-                />
-                <TextField
-                  label="Stale pay period days"
-                  type="number"
-                  value={intakeSettings.stalePayPeriodDays}
-                  onChange={(event) => setIntakeSettings({
-                    ...intakeSettings,
-                    stalePayPeriodDays: Number(event.target.value),
-                  })}
-                  inputProps={{ min: 0, step: 1 }}
-                  size="small"
-                />
-                <TextField
-                  label="Minimum confidence"
-                  type="number"
-                  value={intakeSettings.minimumConfidence}
-                  onChange={(event) => setIntakeSettings({
-                    ...intakeSettings,
-                    minimumConfidence: Number(event.target.value),
-                  })}
-                  inputProps={{ min: 0, max: 1, step: 0.01 }}
-                  size="small"
-                />
-                <TextField
-                  label="DTI threshold"
-                  type="number"
-                  value={intakeSettings.dtiThreshold}
-                  onChange={(event) => setIntakeSettings({
-                    ...intakeSettings,
-                    dtiThreshold: Number(event.target.value),
-                  })}
-                  inputProps={{ min: 0, max: 1, step: 0.01 }}
-                  size="small"
-                />
-                <TextField
-                  label="Annual interest rate"
-                  type="number"
-                  value={intakeSettings.annualInterestRate}
-                  onChange={(event) => setIntakeSettings({
-                    ...intakeSettings,
-                    annualInterestRate: Number(event.target.value),
-                  })}
-                  inputProps={{ min: 0, max: 1, step: 0.01 }}
-                  size="small"
-                />
-                <Button variant="contained" onClick={() => void saveAdminSettings()} disabled={workflowBusy}>
-                  Save rule thresholds
-                </Button>
-              </Stack>
-            )}
-
-            <Stack spacing={2} className="admin-samples">
-              <Typography variant="h6" fontWeight={700}>Sample documents</Typography>
-              <TextField
-                select
-                label="Sample"
-                value={adminSampleId}
-                onChange={(event) => {
-                  const id = event.target.value
-                  const sample = adminSamples.find((item) => item.id === id)
-                  setAdminSampleId(id)
-                  setAdminSampleName(sample?.name || '')
-                  setAdminSampleDescription(sample?.description || '')
-                }}
-                size="small"
-              >
-                {adminSamples.map((sample) => (
-                  <MenuItem key={sample.id} value={sample.id}>{sample.name}</MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                label="Name"
-                value={adminSampleName}
-                onChange={(event) => setAdminSampleName(event.target.value)}
-                size="small"
-              />
-              <TextField
-                label="Description"
-                value={adminSampleDescription}
-                onChange={(event) => setAdminSampleDescription(event.target.value)}
-                size="small"
-              />
-              <Button variant="outlined" onClick={() => void saveAdminSample()} disabled={workflowBusy || !adminSampleId}>
-                Save sample document
-              </Button>
-            </Stack>
-
-            <Box className="admin-audit">
-              <Typography variant="h6" fontWeight={700}>Audit log</Typography>
-              <Stack spacing={1} mt={1}>
-                {adminAudit.map((item) => (
-                  <Alert key={item.publicId} severity="info">
-                    <Typography fontWeight={700}>{item.publicId}</Typography>
-                    {item.audit.map((entry, index) => (
-                      <Typography key={`${entry.action}-${index}`} variant="body2">
-                        {entry.actorName || entry.actor} · {entry.action} · {entry.from || ''} → {entry.to || ''}
-                      </Typography>
-                    ))}
-                  </Alert>
-                ))}
-              </Stack>
-            </Box>
-          </Paper>
-        )}
-
-        {actorRole !== 'Applicant' && (
-        <Paper className="document-list-panel" elevation={0} component="section">
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
+        <Paper className="document-list-panel">
+          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={1}>
             <Box>
-              <Typography variant="h5" component="h2" fontWeight={700}>Document list</Typography>
-              <Typography className="panel-description">Saved report versions for completed analyses.</Typography>
+              <Typography variant="h5" component="h2">Recent analyses</Typography>
+              <Typography className="panel-description">Open a saved analysis or delete its data and reports.</Typography>
             </Box>
-            <TextField
-              select
-              label="Filter by type"
-              value={documentFilter}
-              onChange={(event) => setDocumentFilter(event.target.value as 'all' | 'report')}
-              size="small"
-              className="document-filter"
-            >
-              <MenuItem value="all">All types</MenuItem>
-              <MenuItem value="report">Report</MenuItem>
-            </TextField>
           </Stack>
-
-          {loadingDocuments ? (
-            <Stack direction="row" spacing={1} alignItems="center" className="document-list-loading">
-              <CircularProgress size={20} />
-              <Typography>Loading documents…</Typography>
-            </Stack>
-          ) : documents.length === 0 ? (
-            <Typography className="empty-document-list">No saved reports yet.</Typography>
+          {analyses.length === 0 ? (
+            <Typography className="muted-text">Analyzed documents will appear here until their retention period expires.</Typography>
           ) : (
-            <TableContainer className="document-list-table">
-              <Table size="small" aria-label="Saved document list">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Name</TableCell>
-                    <TableCell>Type</TableCell>
-                    <TableCell>Date</TableCell>
-                    <TableCell>Creator</TableCell>
-                    <TableCell align="right">Actions</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {documents.map((document) => (
-                    <TableRow key={document.publicId}>
-                      <TableCell>{document.name}</TableCell>
-                      <TableCell>{document.type === 'report' ? 'Report' : document.type}</TableCell>
-                      <TableCell>{new Date(document.createdAt).toLocaleString()}</TableCell>
-                      <TableCell>{document.creator.name} ({document.creator.role})</TableCell>
-                      <TableCell align="right">
-                        <Stack direction="row" spacing={1} justifyContent="flex-end">
-                          <Button
-                            size="small"
-                            startIcon={documentActionId === `${document.publicId}-view`
-                              ? <CircularProgress size={16} color="inherit" />
-                              : <OpenInNew />}
-                            onClick={() => void viewDocument(document)}
-                            disabled={Boolean(documentActionId)}
-                          >
-                            View
-                          </Button>
-                          <Button
-                            size="small"
-                            startIcon={documentActionId === `${document.publicId}-download`
-                              ? <CircularProgress size={16} color="inherit" />
-                              : <FileDownload />}
-                            onClick={() => void downloadDocument(document)}
-                            disabled={Boolean(documentActionId)}
-                          >
-                            Download
-                          </Button>
-                        </Stack>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <Stack spacing={1}>
+              {analyses.map((item) => (
+                <Stack key={item.publicId} className="list-row" direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between" gap={1}>
+                  <Box>
+                    <Typography variant="subtitle2">{item.fileName}</Typography>
+                    <Typography className="muted-text">{item.documentType} · {item.fields.length} fields · {displayDate(item.createdAt)}</Typography>
+                  </Box>
+                  <Stack direction="row">
+                    <Button size="small" onClick={() => void selectAnalysis(item)} disabled={busyAction === `analysis-${item.publicId}`}>Open</Button>
+                    <IconButton aria-label={`Delete ${item.fileName}`} onClick={() => void removeAnalysis(item)} disabled={busyAction === `delete-analysis-${item.publicId}`}><DeleteOutline /></IconButton>
+                  </Stack>
+                </Stack>
+              ))}
+            </Stack>
           )}
         </Paper>
-        )}
 
-        <Dialog open={documentPickerOpen} onClose={() => setDocumentPickerOpen(false)} fullWidth maxWidth="sm">
-          <DialogTitle>Select a document</DialogTitle>
-          <DialogContent>
-            <Stack spacing={2}>
-              {samples.length === 0 ? (
-                <Typography>No documents are available in the test library.</Typography>
-              ) : (
-                samples.map((sample) => (
-                  <Paper
-                    key={sample.id}
-                    className="document-option"
-                    elevation={0}
-                    onClick={() => setSelectedSampleId(sample.id)}
-                  >
-                    <Stack direction="row" alignItems="center" spacing={1.5} padding={1.5}>
-                      <Radio
-                        checked={selectedSampleId === sample.id}
-                        onChange={() => setSelectedSampleId(sample.id)}
-                        value={sample.id}
-                        name="document-select-radio"
-                        inputProps={{ 'aria-label': `Select ${sample.name}` }}
-                      />
-                      <PictureAsPdf className="document-option-icon" />
-                      <Box className="document-option-details">
-                        <Typography fontWeight={700}>{sample.name}</Typography>
-                        <Typography variant="caption">{sample.fixtureUrl?.split('/').pop()}</Typography>
-                      </Box>
-                      {sample.fixtureUrl && (
-                        <Button
-                          component="a"
-                          href={sample.fixtureUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          variant="text"
-                          size="small"
-                          startIcon={<Visibility />}
-                          className="view-document-button"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          View PDF
-                        </Button>
-                      )}
-                    </Stack>
-                  </Paper>
-                ))
-              )}
+        <Paper className="document-list-panel saved-list-panel">
+          <Typography variant="h5" component="h2">Saved reports</Typography>
+          <Typography className="panel-description">Each save creates a new version. Reports are deleted after the configured retention period.</Typography>
+          {savedDocuments.length === 0 ? (
+            <Typography className="muted-text">No reviewed reports have been saved yet.</Typography>
+          ) : (
+            <Stack spacing={1}>
+              {savedDocuments.map((document) => (
+                <Stack key={document.publicId} className="list-row" direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between" gap={1}>
+                  <Box>
+                    <Typography variant="subtitle2">{document.name}</Typography>
+                    <Typography className="muted-text">Version {document.version} · {document.format.toUpperCase()} · {displayDate(document.createdAt)}</Typography>
+                  </Box>
+                  <Stack direction="row">
+                    <Button size="small" startIcon={<Visibility />} onClick={() => void openSavedDocument(document)} disabled={busyAction === `document-${document.publicId}`}>View</Button>
+                    <Button size="small" startIcon={<Download />} onClick={() => void openSavedDocument(document, true)} disabled={busyAction === `document-${document.publicId}`}>Download</Button>
+                    <IconButton aria-label={`Delete ${document.name}`} onClick={() => void removeSavedDocument(document)} disabled={busyAction === `delete-${document.publicId}`}><DeleteOutline /></IconButton>
+                  </Stack>
+                </Stack>
+              ))}
             </Stack>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setDocumentPickerOpen(false)} color="inherit">Cancel</Button>
-            <Button onClick={selectDocument} disabled={selectingDocument || !selectedSampleId}>
-              {selectingDocument ? <CircularProgress size={24} color="inherit" /> : 'Select'}
-            </Button>
-          </DialogActions>
-        </Dialog>
+          )}
+        </Paper>
+
+        <Paper className="document-list-panel template-list-panel">
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Box>
+              <Typography variant="h5" component="h2">Reusable templates</Typography>
+              <Typography className="panel-description">Save field lists for repeat document types.</Typography>
+            </Box>
+            <Button startIcon={<Add />} onClick={() => {
+              setTemplateType(documentType === 'auto' ? 'invoice' : documentType)
+              setTemplateFieldsText(fieldsToFind)
+              setTemplateDialogOpen(true)
+            }}>New template</Button>
+          </Stack>
+          {templates.length === 0 ? (
+            <Typography className="muted-text">Create a template to reuse the same fields on later uploads.</Typography>
+          ) : (
+            <Stack spacing={1}>
+              {templates.map((template) => (
+                <Stack key={template._id} className="list-row" direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={1}>
+                  <Box>
+                    <Typography variant="subtitle2">{template.name} <Chip size="small" label={template.documentType} /></Typography>
+                    <Typography className="muted-text">{template.fields.join(', ')}</Typography>
+                  </Box>
+                  <Stack direction="row">
+                    <Button size="small" onClick={() => {
+                      setTemplateId(template._id)
+                      setDocumentType(template.documentType)
+                      setFieldsToFind(template.fields.join(', '))
+                    }}>Use</Button>
+                    <IconButton aria-label={`Delete ${template.name}`} onClick={() => void removeTemplate(template)} disabled={busyAction === `delete-template-${template._id}`}><DeleteOutline /></IconButton>
+                  </Stack>
+                </Stack>
+              ))}
+            </Stack>
+          )}
+        </Paper>
       </Container>
+
+      <Dialog open={sampleDialogOpen} onClose={() => setSampleDialogOpen(false)} maxWidth="sm" fullWidth className="intake-dialog">
+        <DialogTitle>Choose a sample document</DialogTitle>
+        <DialogContent>
+          <Stack spacing={1}>
+            {samples.map((sample) => (
+              <Paper className="sample-row" key={sample.id}>
+                <Box>
+                  <Typography variant="subtitle1">{sample.name}</Typography>
+                  <Typography className="muted-text">{sample.description}</Typography>
+                </Box>
+                <Stack direction="row">
+                  <Button size="small" startIcon={<OpenInNew />} onClick={() => viewSample(sample)}>View {sample.mediaType === 'application/pdf' ? 'PDF' : 'image'}</Button>
+                  <Button size="small" startIcon={<UploadFile />} onClick={() => void chooseSample(sample)} disabled={busyAction === `sample-${sample.id}`}>Choose</Button>
+                </Stack>
+              </Paper>
+            ))}
+          </Stack>
+        </DialogContent>
+        <DialogActions><Button onClick={() => setSampleDialogOpen(false)}>Close</Button></DialogActions>
+      </Dialog>
+
+      <Dialog open={templateDialogOpen} onClose={() => setTemplateDialogOpen(false)} maxWidth="sm" fullWidth className="intake-dialog">
+        <DialogTitle>Save a reusable template</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} className="template-form">
+            <TextField label="Template name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} inputProps={{ maxLength: 80 }} fullWidth />
+            <TextField select label="Document type" value={templateType} onChange={(event) => setTemplateType(event.target.value as IntakeDocumentType)} fullWidth>
+              {DOCUMENT_TYPE_OPTIONS.filter((option) => option.value !== 'auto').map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
+            </TextField>
+            <TextField label="Fields to find" value={templateFieldsText} onChange={(event) => setTemplateFieldsText(event.target.value)} helperText="Separate field names with commas." fullWidth />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTemplateDialogOpen(false)}>Cancel</Button>
+          <Button onClick={() => void saveTemplate()} disabled={!templateName.trim() || !templateFieldsText.trim() || busyAction === 'save-template'}>
+            {busyAction === 'save-template' ? <CircularProgress size={18} /> : 'Save template'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }

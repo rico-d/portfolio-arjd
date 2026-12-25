@@ -1,185 +1,118 @@
 const PDFDocument = require('pdfkit')
-const { FIELD_LABELS } = require('./rules')
 
-const DISCLAIMER = 'Sample data, not a credit decision'
-
-function formatMoney(value) {
-  if (value === null || value === undefined || value === '') return 'Missing'
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 2,
-  }).format(Number(value))
+function escapeCsv(value) {
+  let text = value === null || value === undefined ? '' : String(value)
+  if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`
+  return `"${text.replace(/"/g, '""')}"`
 }
 
-function formatDate(value) {
-  return new Intl.DateTimeFormat('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(value))
+function createCsvReport(analysis) {
+  const rows = [
+    ['Field', 'Value', 'Original value', 'Confidence', 'Page', 'Source text'],
+    ...analysis.fields.map((field) => [
+      field.label,
+      field.value,
+      field.originalValue,
+      field.confidence === null || field.confidence === undefined
+        ? ''
+        : `${Math.round(field.confidence * 100)}%`,
+      field.sourcePage ?? '',
+      field.sourceText,
+    ]),
+  ]
+  return Buffer.from(rows.map((row) => row.map(escapeCsv).join(',')).join('\r\n'), 'utf8')
 }
 
-function formatFieldValue(fieldName, value) {
-  if (value === null || value === undefined || value === '') return 'Missing'
-  if (['grossPay', 'netPay', 'salaryDeposits', 'recurringDebtPayments'].includes(fieldName)) {
-    return formatMoney(value)
-  }
-  if (['payPeriod', 'statementPeriod'].includes(fieldName) && typeof value === 'string') {
-    const [start, end] = value.split(' to ')
-    return end ? `${formatDate(`${start}T00:00:00Z`)} to ${formatDate(`${end}T00:00:00Z`)}` : value
-  }
-  return String(value)
+function createJsonReport(analysis) {
+  const {
+    publicId,
+    fileName,
+    mediaType,
+    sizeBytes,
+    documentType,
+    detectedDocumentType,
+    documentTypeConfidence,
+    pageCount,
+    fields,
+    tables,
+    fullText,
+    createdAt,
+  } = analysis
+  return Buffer.from(JSON.stringify({
+    publicId,
+    fileName,
+    mediaType,
+    sizeBytes,
+    documentType,
+    detectedDocumentType,
+    documentTypeConfidence,
+    pageCount,
+    fields,
+    tables,
+    fullText,
+    createdAt,
+  }, null, 2), 'utf8')
 }
 
-function sourceFileNameFor(intakeCase) {
-  if (intakeCase.sourceFileName) return intakeCase.sourceFileName
-  const uploadedFileName = intakeCase.audit
-    ?.find((entry) => entry.action === 'analyze')
-    ?.changes?.uploadedFileName
-  return uploadedFileName || 'Unknown source file'
-}
-
-function buildReportData({ intakeCase, actor, generatedAt = new Date() }) {
-  const generated = new Date(generatedAt)
-  const extractedFields = Object.entries(intakeCase.extracted).map(([fieldName, field]) => ({
-    fieldName,
-    label: FIELD_LABELS[fieldName] || fieldName,
-    value: formatFieldValue(fieldName, field.value),
-    confidence: field.confidence,
-    sourceDoc: field.sourceDoc,
-    evidence: field.evidence,
-  }))
-
-  return {
-    applicationId: intakeCase.publicId,
-    applicantDetails: {
-      fullName: intakeCase.application.fullName,
-      employer: intakeCase.application.employer,
-      declaredMonthlyIncome: formatMoney(intakeCase.application.declaredMonthlyIncome),
-      declaredMonthlyDebtPayments: formatMoney(intakeCase.application.declaredMonthlyDebtPayments),
-      requestedAmount: formatMoney(intakeCase.application.requestedAmount),
-      termMonths: intakeCase.application.termMonths,
-    },
-    status: intakeCase.summary.status,
-    findingCount: intakeCase.summary.findingCount,
-    overallConfidence: intakeCase.summary.overallConfidence,
-    comparisons: intakeCase.comparisons.map((comparison) => ({
-      label: comparison.label,
-      declared: comparison.field === 'income'
-        ? formatMoney(comparison.declared)
-        : String(comparison.declared ?? 'Missing'),
-      extracted: comparison.field === 'income'
-        ? formatMoney(comparison.extracted)
-        : String(comparison.extracted ?? 'Missing'),
-      status: comparison.status,
-    })),
-    findings: intakeCase.findings.map((finding) => ({
-      title: finding.title,
-      severity: finding.severity,
-      message: finding.message,
-    })),
-    extractedFields,
-    sourceFileName: sourceFileNameFor(intakeCase),
-    generatedBy: `${actor.name} (${actor.role})`,
-    generatedAt: generated.toISOString(),
-    ruleVersion: intakeCase.ruleVersion,
-    disclaimer: DISCLAIMER,
-  }
-}
-
-function writeLine(doc, text, options = {}) {
-  doc.text(text, options)
-}
-
-function createIntakeReport({ intakeCase, actor, generatedAt = new Date() }) {
-  const data = buildReportData({ intakeCase, actor, generatedAt })
-
+function createPdfReport(analysis) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ margin: 50, size: 'LETTER' })
+    const document = new PDFDocument({ margin: 54 })
     const chunks = []
+    document.on('data', (chunk) => chunks.push(chunk))
+    document.once('error', reject)
+    document.once('end', () => resolve(Buffer.concat(chunks)))
 
-    doc.on('data', (chunk) => chunks.push(chunk))
-    doc.on('error', reject)
-    doc.on('end', () => resolve(Buffer.concat(chunks)))
+    document.fontSize(20).text('Document Intake Review')
+    document.moveDown(0.5)
+    document.fontSize(10)
+      .text(`File: ${analysis.fileName}`)
+      .text(`Type: ${analysis.documentType}`)
+      .text(`Pages: ${analysis.pageCount ?? 'Not available'}`)
+      .text(`Reviewed: ${new Date(analysis.updatedAt || analysis.createdAt).toLocaleString()}`)
+    document.moveDown()
+    document.fontSize(14).text('Extracted fields')
+    document.moveDown(0.5)
 
-    doc.fontSize(20).text('Document Intake Analysis Report', { align: 'center' })
-    doc.moveDown(0.5)
-    doc.fontSize(10).fillColor('#555555').text(data.disclaimer, { align: 'center' })
-    doc.fillColor('#000000')
-    doc.moveDown()
-
-    writeLine(doc, `Application ID: ${data.applicationId}`)
-    writeLine(doc, `Generated by: ${data.generatedBy}`)
-    writeLine(doc, `Generated at: ${data.generatedAt}`)
-    writeLine(doc, `Rule version: ${data.ruleVersion}`)
-    writeLine(doc, `Source file: ${data.sourceFileName}`)
-    doc.moveDown()
-
-    doc.fontSize(14).text('Applicant details')
-    doc.fontSize(10)
-    writeLine(doc, `Name: ${data.applicantDetails.fullName}`)
-    writeLine(doc, `Employer: ${data.applicantDetails.employer}`)
-    writeLine(doc, `Declared monthly income: ${data.applicantDetails.declaredMonthlyIncome}`)
-    writeLine(doc, `Declared monthly debt payments: ${data.applicantDetails.declaredMonthlyDebtPayments}`)
-    writeLine(doc, `Requested amount: ${data.applicantDetails.requestedAmount}`)
-    writeLine(doc, `Term: ${data.applicantDetails.termMonths} months`)
-    doc.moveDown()
-
-    doc.fontSize(14).text('Analysis summary')
-    doc.fontSize(10)
-    writeLine(doc, `Status: ${data.status}`)
-    writeLine(doc, `Findings: ${data.findingCount}`)
-    writeLine(doc, `Overall confidence: ${Math.round(data.overallConfidence * 100)}%`)
-    doc.moveDown()
-
-    doc.fontSize(14).text('Declared vs extracted')
-    doc.fontSize(10)
-    for (const comparison of data.comparisons) {
-      writeLine(doc, `${comparison.label}: ${comparison.declared} -> ${comparison.extracted} (${comparison.status})`)
+    for (const field of analysis.fields) {
+      document.fontSize(10).font('Helvetica-Bold').text(field.label)
+      document.font('Helvetica').text(
+        field.value === null || field.value === undefined || field.value === ''
+          ? 'Missing'
+          : String(field.value),
+      )
+      if (field.originalValue !== null && field.originalValue !== field.value) {
+        document.fillColor('#555').text(`Original: ${String(field.originalValue)}`).fillColor('#000')
+      }
+      const source = field.sourcePage ? `Page ${field.sourcePage}` : 'Page unavailable'
+      const confidence = field.confidence === null || field.confidence === undefined
+        ? 'Confidence not scored'
+        : `${Math.round(field.confidence * 100)}% confidence`
+      document.fillColor('#555').text(`${source} · ${confidence}`).fillColor('#000')
+      if (field.sourceText) document.fillColor('#555').text(`Evidence: ${field.sourceText}`).fillColor('#000')
+      document.moveDown(0.6)
     }
-    doc.moveDown()
 
-    doc.fontSize(14).text('Findings')
-    doc.fontSize(10)
-    if (data.findings.length === 0) {
-      writeLine(doc, 'No findings.')
-    } else {
-      for (const finding of data.findings) {
-        writeLine(doc, `${finding.title} [${finding.severity}]`)
-        writeLine(doc, finding.message)
-        doc.moveDown(0.25)
+    if (analysis.tables.length > 0) {
+      document.addPage().fontSize(14).text('Extracted tables')
+      for (const table of analysis.tables) {
+        document.moveDown(0.5).fontSize(10)
+        document.text(table.headers.join(' | '))
+        for (const row of table.rows) document.text(row.join(' | '))
+        if (table.pageNumber) document.fillColor('#555').text(`Page ${table.pageNumber}`).fillColor('#000')
       }
     }
-    doc.moveDown()
 
-    doc.fontSize(14).text('Extracted fields')
-    doc.fontSize(10)
-    for (const field of data.extractedFields) {
-      writeLine(doc, `${field.label}: ${field.value}`)
-      writeLine(doc, `Confidence: ${Math.round(field.confidence * 100)}% | Source: ${field.sourceDoc}`)
-      writeLine(doc, `Evidence: ${field.evidence || 'No evidence text'}`)
-      doc.moveDown(0.25)
-    }
-
-    doc.end()
+    document.end()
   })
 }
 
-function nextReportVersion(existingVersions) {
-  const maximum = existingVersions.reduce((max, version) => Math.max(max, version), 0)
-  return maximum + 1
+async function createIntakeExport(analysis, format) {
+  if (format === 'json') return { buffer: createJsonReport(analysis), contentType: 'application/json; charset=utf-8' }
+  if (format === 'csv') return { buffer: createCsvReport(analysis), contentType: 'text/csv; charset=utf-8' }
+  if (format === 'pdf') return { buffer: await createPdfReport(analysis), contentType: 'application/pdf' }
+  const error = new Error('Choose a PDF, JSON, or CSV export format.')
+  error.status = 400
+  throw error
 }
 
-function reportName(applicationId, version) {
-  const prefix = `intake-report-${applicationId.slice(0, 8)}`
-  return version > 0 ? `${prefix}-v${version}.pdf` : `${prefix}.pdf`
-}
-
-module.exports = {
-  DISCLAIMER,
-  buildReportData,
-  createIntakeReport,
-  nextReportVersion,
-  reportName,
-}
+module.exports = { createCsvReport, createIntakeExport, createJsonReport, createPdfReport }
