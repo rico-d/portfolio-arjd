@@ -7,7 +7,8 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "seed": "node seed.js",
-    "seed:housing": "node seed.housing.js"
+    "seed:housing": "node seed.housing.js",
+    "seed:math-tutor": "node seed.mathTutor.js"
   },
   "keywords": [],
   "author": "",

@@ -100,6 +100,15 @@ const portfolioSamples: PortfolioSample[] = [
     image: '/screenshots/housing-admin-1440x1080.png',
     design: 'Charcoal header, framed dark navigation, wide hero with a translucent caption, and a warm taupe ground inspired by classic real estate templates.',
   },
+  {
+    id: 'math-tutor',
+    title: 'Math Tutor',
+    description: 'An adaptive math learning demo with student and teacher workspaces, using fictional sample data.',
+    tags: ['Education', 'Adaptive Learning', 'Student and Teacher Roles', 'Demo'],
+    route: '/math-tutor',
+    buttonLabel: 'Open Math Tutor',
+    image: '/screenshots/math-tutor-1440x1080.png',
+  },
 ]
 
 const navigationSections = [

@@ -1,6 +1,6 @@
 # Rico Portfolio App
 
-A full-stack portfolio built with React, TypeScript, Vite, Material UI, Node.js, Express, and MongoDB. It showcases five application demos and a professional developer profile.
+A full-stack portfolio built with React, TypeScript, Vite, Material UI, Node.js, Express, and MongoDB. It showcases application demos and a professional developer profile.
 
 ## Portfolio Samples
 
@@ -161,6 +161,59 @@ Public service requests collect a visitor's name, email, service address or area
 details. In API mode, these details are stored with the job request and visible to admins; only
 approved listings from active providers are public. This demo does not process payments or
 subscribe homeowners.
+
+### 7. Math Tutor
+
+![Math Tutor at 1440×1080](public/screenshots/math-tutor-1440x1080.png)
+
+A browser-only demo for practising Grade 8 linear equations. Students can work through steps with
+MathLive, use lessons and hints, try adaptive practice, and complete teacher-assigned tasks. The
+textbook and skill map include a check-in that recommends a subtopic whose prerequisites are met.
+Teachers can create assignments and view Activity, Insights, Mastery, Tasks, and Skills reports
+with CSV export. Reports also have a separate fictional sample-data view.
+
+Open `/math-tutor`, select a demo student, and choose **Practice and tasks**, **Textbook**, or
+**Skills**. Switch to **Teacher** to assign work or view reports. Correct and incorrect check-in
+answers count once toward adaptive mastery; unreadable answers do not.
+
+Newly completed adaptive and assigned questions earn 6 points without skipping, plus 4 for no
+incorrect or skipped steps, and 10 for an assigned question completed by its due date. A student
+can earn points only once per generated question identity. Check-ins and anonymous sample practice
+do not earn points. Earlier completions are not scored retroactively because their completion times
+were not recorded. Weekly points use the browser's local Monday-to-Sunday week.
+
+In default demo mode, identities and data are fictional. Progress, assignments, check-ins, and points
+remain in this browser; the role switch is not authentication and answers can be inspected. Resetting
+the demo removes its saved data.
+
+#### Optional Math Tutor API preview
+
+The API preview supports teacher and student sign-in, generated assignments, server-checked steps,
+hints, skips, and a basic class report. It is not yet a replacement for the demo: adaptive practice,
+check-ins, lessons, Skills and the detailed reports are not available in API mode. Use fictional test
+data only; this preview is not ready for production or real student information.
+
+1. Configure the existing `MONGO_URI` (or `MONGODB_URI`) for the Express server and set
+   `MATH_TUTOR_API_ENABLED=true`. No second MongoDB deployment or database is needed. The preview
+   creates Math Tutor collections in the existing database and consumes its existing storage quota.
+2. Set `MATH_TUTOR_TEACHER_NAME`, `MATH_TUTOR_TEACHER_USERNAME`, and
+   `MATH_TUTOR_TEACHER_PASSWORD` (12–128 characters) in the server environment, then run
+   `npm --prefix server run seed:math-tutor` once. The command refuses to overwrite an existing
+   username. Keep credentials private and never commit them.
+3. Set `VITE_MATH_TUTOR_API=true` in the frontend environment. Set
+   `VITE_MATH_TUTOR_API_BASE_URL` only when the API is on another origin, and start the app. The
+   teacher can create student accounts and must share their credentials securely; no email is sent.
+
+API mode requires the configured persistent MongoDB connection and reports an error if it is
+unavailable. It uses hashed passwords and expiring, revocable sessions; signing in again is required
+after a page reload. Assignment dates are evaluated in UTC. The server checks class membership and
+grades working lines; responses omit seeds and unrevealed solution steps. Skip explicitly reveals
+the next step. Mathematical answers can still be derived from the questions themselves. The
+existing browser-local demo remains the default and is not automatically uploaded.
+
+The standalone backend contains generated CommonJS copies of the shared question generator and
+checker. After changing those TypeScript sources, run `npm run sync:math-tutor-server` and include
+the regenerated files. The checker test runs the same cases against both implementations.
 
 ## Technology Stack
 

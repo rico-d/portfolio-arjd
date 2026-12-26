@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Home from './Home'
 
@@ -49,6 +49,7 @@ describe('Home portfolio navigation and sections', () => {
       'Document Intake',
       'Ledger Bridge Migration Demo',
       'Housing Admin Dashboard',
+      'Math Tutor',
     ])
   })
 
@@ -61,12 +62,26 @@ describe('Home portfolio navigation and sections', () => {
 
     const portfolio = screen.getByRole('region', { name: 'Portfolio Samples' })
     const cards = within(portfolio).getAllByRole('article')
-    expect(cards).toHaveLength(6)
+    expect(cards).toHaveLength(7)
     for (const card of cards) {
       expect(within(card).getByRole('img', { name: /screenshot$/ })).toBeTruthy()
       expect(within(card).getByRole('button', { name: /^Open/ })).toBeTruthy()
     }
     expect(screen.queryByRole('region', { name: 'Project Gallery' })).toBeNull()
+  })
+
+  it('navigates to the Math Tutor sample', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Home />
+        <CurrentLocation />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Open Math Tutor' }))
+
+    expect(screen.getByTestId('current-location').textContent).toBe('/math-tutor')
   })
 
   it('starts About Me and Bio / CV collapsed', async () => {
@@ -87,3 +102,8 @@ describe('Home portfolio navigation and sections', () => {
     expect(bioSummary.getAttribute('aria-expanded')).toBe('false')
   })
 })
+
+function CurrentLocation() {
+  const location = useLocation()
+  return <output data-testid="current-location">{location.pathname}</output>
+}

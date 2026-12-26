@@ -42,6 +42,10 @@ app.use('/api/orders', orderRoutes)
 app.use('/api/loans', loanRoutes)
 app.use('/api/intake', intakeRoutes)
 app.use('/api/housing', createHousingRouter())
+if (process.env.MATH_TUTOR_API_ENABLED === 'true') {
+  const { createMathTutorRouter } = require('./routes/mathTutor')
+  app.use('/api/math-tutor', createMathTutorRouter())
+}
 app.get('/api/health', (_req, res) => {
   try {
     res.json({ status: 'ok', timestamp: new Date().toISOString() })

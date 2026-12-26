@@ -9,6 +9,7 @@
     "dev:server": "node server/index.js",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "sync:math-tutor-server": "tsc --target es2022 --module commonjs --moduleResolution node --skipLibCheck --rootDir src/components/mathTutor --outDir server/domain/mathTutor src/components/mathTutor/engine/stepChecker.ts src/components/mathTutor/content/questions.ts",
     "test": "node --test server/test/*.test.js",
     "preview": "vite preview"
   },
@@ -19,6 +20,7 @@
     "@mui/material": "^7.3.8",
     "@reduxjs/toolkit": "^2.11.2",
     "@stripe/stripe-js": "^8.9.0",
+    "mathlive": "^0.111.4",
     "notistack": "^3.0.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

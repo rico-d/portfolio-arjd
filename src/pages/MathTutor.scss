@@ -1,0 +1,316 @@
+.math-tutor {
+  --tutor-teal: #49b9bd;
+  --tutor-navy: #2f327d;
+  --tutor-orange: #f48c06;
+  --tutor-pink: #d8587e;
+  --tutor-cyan: #23bdee;
+  min-height: 100vh;
+  color: var(--tutor-navy);
+  background: #f6f8f8;
+  font-family: "Nunito Sans", "Avenir Next", sans-serif;
+
+  &__masthead {
+    position: relative;
+    overflow: hidden;
+    padding-bottom: 7.5rem;
+    border-radius: 0 0 50% 50% / 0 0 4% 4%;
+    background: var(--tutor-teal);
+    color: #fff;
+  }
+
+  &__header-content {
+    min-height: 4.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: max-content;
+  }
+
+  &__brand-mark {
+    width: 2.5rem;
+    height: 2.5rem;
+    display: grid;
+    place-items: center;
+    border: 2px solid rgba(255, 255, 255, 0.75);
+    border-radius: 0.7rem 0.7rem 0.7rem 0.15rem;
+    color: #fff;
+    font-family: "Poppins", "Avenir Next", sans-serif;
+    font-size: 1.2rem;
+    font-weight: 800;
+    transform: rotate(-8deg);
+  }
+
+  &__brand-name.MuiTypography-root {
+    color: #fff;
+    font-family: "Poppins", "Avenir Next", sans-serif;
+    font-size: 1.05rem;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+  }
+
+  &__portfolio-link.MuiButton-root {
+    color: #fff;
+    text-transform: none;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    padding-inline: 1.35rem;
+    margin-left: auto;
+    &:hover {
+      border-color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+  }
+
+  &__demo-label {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.875rem;
+    text-align: right;
+  }
+
+  &__hero {
+    position: relative;
+    min-height: 19rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3rem;
+    padding-top: 2.25rem;
+    padding-bottom: 2.75rem;
+  }
+
+  &__intro {
+    max-width: 38rem;
+    margin: 0;
+    z-index: 1;
+  }
+
+  &__eyebrow.MuiTypography-root {
+    color: rgba(255, 255, 255, 0.86);
+    font-family: "Poppins", "Avenir Next", sans-serif;
+    font-size: 0.75rem;
+    font-weight: 750;
+    letter-spacing: 0.16em;
+  }
+
+  &__title.MuiTypography-root {
+    color: #fff;
+    font-family: "Poppins", "Avenir Next", sans-serif;
+    font-size: clamp(2.75rem, 6vw, 4.25rem);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 1.08;
+
+    span {
+      color: var(--tutor-orange);
+    }
+  }
+
+  &__subtitle.MuiTypography-root {
+    max-width: 32rem;
+    margin-top: 0.5rem;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 1.1rem;
+    line-height: 1.7;
+  }
+
+  &__equation-card {
+    position: relative;
+    width: min(100%, 22rem);
+    display: grid;
+    gap: 0.8rem;
+    padding: 1.5rem 1.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    border-radius: 1.25rem;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 1.5rem 3.5rem rgba(33, 89, 105, 0.18);
+    color: var(--tutor-navy);
+    transform: rotate(2deg);
+  }
+
+  &__equation-label {
+    color: #64677f;
+    font-size: 0.8rem;
+    font-weight: 650;
+  }
+
+  &__equation-line {
+    font-family: "Poppins", "Avenir Next", sans-serif;
+    font-size: 1.35rem;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+
+    &--muted {
+      color: #777b96;
+      font-size: 1.1rem;
+    }
+  }
+
+  &__equation-answer {
+    width: fit-content;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    background: #e8f8f4;
+    color: #17856d;
+    font-weight: 800;
+  }
+
+  &__equation-spark {
+    position: absolute;
+    top: -1.1rem;
+    right: -1rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    display: grid;
+    place-items: center;
+    border-radius: 0.8rem;
+    background: var(--tutor-pink);
+    box-shadow: 0 0.5rem 1.5rem rgba(216, 88, 126, 0.24);
+    color: #fff;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  &__content {
+    position: relative;
+    z-index: 1;
+    margin-top: -5rem;
+    padding-bottom: 4rem;
+  }
+
+  &__panel.MuiPaper-root {
+    padding: clamp(1.25rem, 4vw, 2rem);
+    border: 1px solid #e5ecec;
+    border-radius: 1.5rem;
+    background: #fff;
+    box-shadow: 0 1.5rem 4rem rgba(35, 74, 86, 0.12);
+  }
+
+  &__role-control {
+    align-items: flex-start;
+    padding: 1rem 1.25rem;
+    border-radius: 1rem;
+    background: #f4fbfa;
+  }
+
+  &__section-title.MuiTypography-root {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--tutor-navy);
+  }
+
+  .MuiButton-contained {
+    border-radius: 999px;
+    background-color: var(--tutor-pink);
+    box-shadow: 0 0.5rem 1.25rem rgba(216, 88, 126, 0.2);
+    &:hover {
+      background-color: #c94b72;
+    }
+  }
+
+  .MuiButton-outlined {
+    border-radius: 999px;
+    border-color: #a6dfe0;
+    color: var(--tutor-navy);
+  }
+
+  .MuiToggleButtonGroup-root {
+    border: 0;
+    gap: 0.5rem;
+  }
+
+  .MuiToggleButton-root {
+    border: 1px solid #c9e8e6;
+    border-radius: 999px;
+    color: var(--tutor-navy);
+    text-transform: none;
+
+    &.Mui-selected {
+      border-color: var(--tutor-cyan);
+      background: var(--tutor-cyan);
+      color: #fff;
+    }
+  }
+
+  &__workspace {
+    min-height: 16rem;
+    margin-top: 2rem;
+    padding: clamp(1.5rem, 5vw, 3rem);
+    display: grid;
+    align-content: center;
+    gap: 0.75rem;
+    border: 1px dashed #abd9d8;
+    border-radius: 1.25rem;
+    background: linear-gradient(135deg, #f2fbfa, #fff8ed);
+    text-align: center;
+  }
+
+  &__workspace-title.MuiTypography-root {
+    font-size: clamp(1.35rem, 3vw, 1.8rem);
+    font-weight: 700;
+  }
+
+  &__workspace-copy.MuiTypography-root {
+    color: #64677f;
+  }
+}
+
+.math-tutor-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: #17243b;
+  background: #f4f7fb;
+}
+
+@media (max-width: 480px) {
+  .math-tutor__header-content {
+    min-height: 4rem;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .math-tutor__brand-name.MuiTypography-root {
+    display: none;
+  }
+
+  .math-tutor__demo-label {
+    max-width: 9rem;
+    font-size: 0.72rem;
+  }
+
+  .math-tutor__hero {
+    min-height: 17rem;
+    padding-top: 2rem;
+    padding-bottom: 7rem;
+  }
+
+  .math-tutor__equation-card {
+    display: none;
+  }
+
+  .math-tutor__content {
+    margin-top: -5.5rem;
+  }
+}
+
+@media (min-width: 481px) and (max-width: 760px) {
+  .math-tutor__hero {
+    gap: 1.5rem;
+  }
+
+  .math-tutor__equation-card {
+    max-width: 17rem;
+    padding: 1.25rem;
+  }
+}

@@ -1,0 +1,124 @@
+.math-workbook {
+  margin-top: 2rem;
+  color: #2f327d;
+
+  select {
+    max-width: 100%;
+    min-height: 2.5rem;
+    padding: 0.4rem;
+    font: inherit;
+    border: 1px solid #b9dfde;
+    border-radius: 0.65rem;
+    color: #2f327d;
+    background: #fff;
+  }
+
+  .MuiTypography-root,
+  .MuiAlert-message {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .MuiButton-root {
+    border-radius: 999px;
+    text-transform: none;
+  }
+
+  .MuiButton-contained {
+    background-color: #d8587e;
+    box-shadow: 0 0.35rem 1rem rgba(216, 88, 126, 0.18);
+    &:hover {
+      background-color: #c94b72;
+    }
+  }
+
+  .MuiButton-outlined {
+    border-color: #a8dcda;
+    color: #2f327d;
+  }
+
+  .MuiAlert-root {
+    border-radius: 0.9rem;
+  }
+
+  &__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  &__question-bar {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+  }
+
+  &__selectors {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.5rem;
+
+    select {
+      min-width: 0;
+      padding: 0.6rem;
+      border: 1px solid #b9dfde;
+      border-radius: 0.65rem;
+      color: #2f327d;
+      background: #fff;
+      font: inherit;
+    }
+  }
+
+  &__layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  &__question.MuiPaper-root {
+    flex: 1 1 28rem;
+    min-width: 0;
+    padding: clamp(1rem, 3vw, 2rem);
+    border: 1px solid #e4eeee;
+    border-radius: 1.25rem;
+    color: #2f327d;
+    background: #fff;
+    box-shadow: 0 0.75rem 2rem rgba(47, 50, 125, 0.05);
+  }
+
+  &__lesson {
+    flex: 1 1 15rem;
+    padding: 1.25rem;
+    border: 1px solid #cfe9e7;
+    border-radius: 1.25rem;
+    background: #f3fbfa;
+  }
+
+  &__lines {
+    display: grid;
+    gap: 0.5rem;
+    padding-left: 1.75rem;
+  }
+
+  &__input {
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
+  }
+
+  &__math-field {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.5rem;
+    border: 1px solid #a8dcda;
+    border-radius: 0.75rem;
+    color: #2f327d;
+    background: #fff;
+    font-size: 1.25rem;
+  }
+}
