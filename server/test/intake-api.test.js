@@ -1,8 +1,8 @@
 const assert = require('node:assert/strict')
 const http = require('node:http')
 const test = require('node:test')
-const DocumentAnalysis = require('../models/DocumentAnalysis')
-const IntakeReport = require('../models/IntakeReport')
+const DocumentAnalysis = require('../models/DocumentIntake/DocumentAnalysis')
+const IntakeReport = require('../models/DocumentIntake/IntakeReport')
 const router = require('../routes/intake')
 
 test('saved report versions use a monotonic counter and omit tenant metadata', async () => {

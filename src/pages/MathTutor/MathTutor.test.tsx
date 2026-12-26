@@ -2,14 +2,14 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { generateQuestion } from '../components/mathTutor/content/questions'
-import { nextSeed, studentSessions } from '../components/mathTutor/assignments'
-import { calculateMastery, nextDifficulty } from '../components/mathTutor/engine/mastery'
-import { createLocalMathTutorService } from '../components/mathTutor/services/localMathTutorService'
-import type { Assignment, SubtopicId } from '../components/mathTutor/types'
+import { generateQuestion } from '../../components/MathTutor/content/questions'
+import { nextSeed, studentSessions } from '../../components/MathTutor/assignments'
+import { calculateMastery, nextDifficulty } from '../../components/MathTutor/engine/mastery'
+import { createLocalMathTutorService } from '../../components/MathTutor/services/localMathTutorService'
+import type { Assignment, SubtopicId } from '../../components/MathTutor/types'
 import MathTutor from './MathTutor'
 
-vi.mock('../components/mathTutor/student/MathInput', () => ({
+vi.mock('../../components/MathTutor/student/MathInput', () => ({
   default: ({ disabled, onSubmit }: { disabled: boolean; onSubmit: (value: string) => Promise<boolean> }) => (
     <form onSubmit={(event) => {
       event.preventDefault()

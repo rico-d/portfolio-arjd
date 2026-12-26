@@ -1,6 +1,6 @@
 require('dotenv').config({ path: require('path').join(__dirname, '.env') })
 const mongoose = require('mongoose')
-const { MathTutorUser } = require('./models/MathTutor')
+const { MathTutorUser } = require('./models/MathTutor/MathTutor')
 const { hashPassword } = require('./services/housing/passwords')
 
 async function main() {

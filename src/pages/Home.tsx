@@ -31,7 +31,6 @@ import {
   Menu as MenuIcon,
 } from '@mui/icons-material'
 import Bio from '../components/Bio'
-import loanApplicationScreenshot from '../components/loans/new-loan-application.png'
 
 interface PortfolioSample {
   id: string
@@ -70,7 +69,7 @@ const portfolioSamples: PortfolioSample[] = [
     tags: ['Fintech', 'Role-Based Workflow', 'Maker-Checker', 'DTI Risk', 'Audit Trail', 'REST API'],
     route: '/loans',
     buttonLabel: 'Open Loan Platform',
-    image: loanApplicationScreenshot,
+    image: '/screenshots/new-loan-application.png',
   },
   {
     id: 'document-intake',

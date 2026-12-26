@@ -5,7 +5,7 @@ const { rateLimit } = require('express-rate-limit')
 const { generateQuestion, SUBTOPICS } = require('../domain/mathTutor/content/questions')
 const { checkStep } = require('../domain/mathTutor/engine/stepChecker')
 const { hashPassword, verifyPassword } = require('../services/housing/passwords')
-const { MathTutorUser, MathTutorSession, MathTutorAssignment, MathTutorAttempt } = require('../models/MathTutor')
+const { MathTutorUser, MathTutorSession, MathTutorAssignment, MathTutorAttempt } = require('../models/MathTutor/MathTutor')
 
 const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
 const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex')

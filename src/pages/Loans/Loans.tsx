@@ -15,8 +15,8 @@ import {
   fetchLoanSettings, fetchLoanUsers,
   performLoanAction, updateLoan, updateLoanCompleteness, updateLoanFinancials, uploadLoanDocument,
   addLoanNote, resetLoanDemo, updateLoanSettings,
-} from '../components/loans/api'
-import { calculateMonthlyPaymentMinor } from '../components/loans/payment'
+} from '../../components/Loans/api'
+import { calculateMonthlyPaymentMinor } from '../../components/Loans/payment'
 import type {
   CreateLoanPayload,
   LoanApplication,
@@ -27,7 +27,7 @@ import type {
   LoanStatus,
   LoanUser,
   LoanSettingsPayload,
-} from '../components/loans/types'
+} from '../../components/Loans/types'
 import './Loans.scss'
 
 const statusColor: Record<LoanStatus, 'default' | 'primary' | 'secondary' | 'info' | 'warning' | 'success' | 'error'> = {

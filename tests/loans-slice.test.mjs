@@ -21,7 +21,7 @@ test('Home navigation includes a Loans link', async () => {
 })
 
 test('Loans page exposes the server-backed workflow', async () => {
-  const loans = await read('src/pages/Loans.tsx')
+  const loans = await read('src/pages/Loans/Loans.tsx')
   assert.match(loans, /Loan Origination/)
   assert.match(loans, /fetchLoans/)
   assert.match(loans, /fetchLoanUsers/)

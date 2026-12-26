@@ -1,15 +1,15 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
-import ECommerce from './pages/ECommerce'
+import ECommerce from './pages/ECommerce/ECommerce'
 import './App.css'
-import Tables from './pages/Tables'
-import Loans from './pages/Loans'
-import DocumentIntake from './pages/DocumentIntake'
-import MigrationTool from './pages/MigrationTool'
-import HousingAdmin from './pages/HousingAdmin'
+import Tables from './pages/WorkerManagement/Tables'
+import Loans from './pages/Loans/Loans'
+import DocumentIntake from './pages/DocumentIntake/DocumentIntake'
+import MigrationTool from './pages/LedgerBridge/MigrationTool'
+import HousingAdmin from './pages/HousingAdmin/HousingAdmin'
 
-const MathTutor = lazy(() => import('./pages/MathTutor'))
+const MathTutor = lazy(() => import('./pages/MathTutor/MathTutor'))
 
 function App() {
   return (

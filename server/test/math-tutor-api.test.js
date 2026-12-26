@@ -7,7 +7,7 @@ const { before, after, test } = require('node:test')
 const { createMathTutorRouter } = require('../routes/mathTutor')
 const { hashPassword } = require('../services/housing/passwords')
 const { generateQuestion } = require('../domain/mathTutor/content/questions')
-const { MathTutorUser, MathTutorSession, MathTutorAssignment, MathTutorAttempt } = require('../models/MathTutor')
+const { MathTutorUser, MathTutorSession, MathTutorAssignment, MathTutorAttempt } = require('../models/MathTutor/MathTutor')
 
 let mongo
 let server

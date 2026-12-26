@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const http = require('node:http')
 const test = require('node:test')
-const DocumentAnalysis = require('../models/DocumentAnalysis')
+const DocumentAnalysis = require('../models/DocumentIntake/DocumentAnalysis')
 const { answerQuestion } = require('../services/intake/questionAnswer')
 const { createCsvReport, createIntakeExport } = require('../services/intake/report')
 const { SINGLE_TENANT_ID, scopeTenant } = require('../services/intake/tenant')

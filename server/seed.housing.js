@@ -1,8 +1,8 @@
 require('dotenv').config({ path: require('node:path').join(__dirname, '.env') })
 const mongoose = require('mongoose')
-const HousingListing = require('./models/HousingListing')
-const HousingSubscription = require('./models/HousingSubscription')
-const HousingUser = require('./models/HousingUser')
+const HousingListing = require('./models/HousingAdmin/HousingListing')
+const HousingSubscription = require('./models/HousingAdmin/HousingSubscription')
+const HousingUser = require('./models/HousingAdmin/HousingUser')
 const { hashPassword } = require('./services/housing/passwords')
 
 const sampleProviders = [

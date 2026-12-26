@@ -11,7 +11,7 @@ import {
   IconButton,
 } from '@mui/material'
 import { ArrowBack, People } from '@mui/icons-material'
-import WorkerTable from '../components/WorkerTable'
+import WorkerTable from '../../components/WorkerManagement/WorkerTable'
 
 export default function Tables() {
   const navigate = useNavigate()

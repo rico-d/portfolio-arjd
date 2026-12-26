@@ -10,9 +10,9 @@ import {
   LoginDialog, CartDrawer, CheckoutDialog, ProductDialog,
   ProductCatalog, CustomerDashboard, AdminInventory, AdminOrders, AdminDeliveries,
   Navbar, HeroBanner, TabBar,
-} from '../components/ECommerce'
-import type { Product, SimulatedUser } from '../components/ECommerce/types'
-import { DEMO_USERS } from '../components/ECommerce/types'
+} from '../../components/ECommerce'
+import type { Product, SimulatedUser } from '../../components/ECommerce/types'
+import { DEMO_USERS } from '../../components/ECommerce/types'
 import {
   useAppDispatch, useAppSelector,
   fetchProducts, fetchOrders,
@@ -20,11 +20,11 @@ import {
   placeOrder, updateOrder,
   addToCart as addToCartAction,
   updateQty, removeFromCart as removeFromCartAction, clearCart,
-} from '../components/ECommerce/services'
+} from '../../components/ECommerce/services'
 import {
   getCartCount, buildCheckoutPayload,
   filterProducts, computeAdminStats, computeCustomerStats, computeDeliveryStats,
-} from '../components/ECommerce/utils/utils'
+} from '../../components/ECommerce/utils/utils'
 import {
   FOOTER_AUTHOR, FOOTER_TECH,
   SNACK_LOGGED_OUT, SNACK_ORDER_PLACED, SNACK_CHECKOUT_FAILED,
@@ -32,7 +32,7 @@ import {
   SNACK_ORDER_STATUS_UPDATED, SNACK_ORDER_STATUS_FAIL,
   SNACK_PAYMENT_STATUS_UPDATED, SNACK_PAYMENT_STATUS_FAIL,
   SNACK_DELIVERY_STATUS_UPDATED, SNACK_DELIVERY_STATUS_FAIL,
-} from '../components/ECommerce/utils/constants'
+} from '../../components/ECommerce/utils/constants'
 
 // ═════════════════════════════════════════════════════════════════════════════
 // ─── Main Page ──────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 require('dotenv').config({ path: require('path').join(__dirname, '.env') })
 const mongoose = require('mongoose')
-const Worker   = require('./models/Worker')
+const Worker   = require('./models/WorkerManagement/Worker')
 
 const SEED_WORKERS = [
   { name: 'Alice Reyes',     role: 'Frontend Developer', department: 'Engineering', location: 'Manila',  status: 'Active',   salary: 80000, joinDate: '2022-03-14', email: 'alice@dev.com' },

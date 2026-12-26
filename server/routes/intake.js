@@ -1,10 +1,10 @@
 const crypto = require('node:crypto')
 const express = require('express')
 const multer = require('multer')
-const DocumentAnalysis = require('../models/DocumentAnalysis')
-const IntakeReport = require('../models/IntakeReport')
-const IntakeTemplate = require('../models/IntakeTemplate')
-const IntakeUsage = require('../models/IntakeUsage')
+const DocumentAnalysis = require('../models/DocumentIntake/DocumentAnalysis')
+const IntakeReport = require('../models/DocumentIntake/IntakeReport')
+const IntakeTemplate = require('../models/DocumentIntake/IntakeTemplate')
+const IntakeUsage = require('../models/DocumentIntake/IntakeUsage')
 const {
   DOCUMENT_TYPES,
   DocumentProcessingError,

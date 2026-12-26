@@ -1,6 +1,6 @@
 const express = require('express')
 const router  = express.Router()
-const Product = require('../models/Product')
+const Product = require('../models/ECommerce/Product')
 
 // GET all products (with optional category filter)
 router.get('/', async (req, res) => {

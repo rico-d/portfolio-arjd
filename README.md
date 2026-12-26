@@ -55,7 +55,7 @@ A fintech-style loan workflow demo with dark, role-based interfaces and a maker-
 
 These are selectable demo identities, not real user authentication.
 
-![New loan application modal snapshot](src/components/loans/new-loan-application.png)
+![New loan application modal snapshot](public/screenshots/new-loan-application.png)
 
 Open locally: `/loans`
 

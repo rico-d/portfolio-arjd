@@ -17,11 +17,11 @@ import {
   exportIntakeAnalysis, fetchIntakeAnalyses, fetchIntakeAnalysis,
   fetchIntakeDocuments, fetchIntakeSamples, fetchIntakeTemplates,
   fetchIntakeUsage, saveIntakeAnalysis, updateIntakeAnalysis,
-} from '../components/intake/api'
+} from '../../components/DocumentIntake/api'
 import type {
   IntakeAnalysis, IntakeAnswer, IntakeDocumentType, IntakeSample,
   IntakeTemplate, IntakeUsage, SavedIntakeDocument,
-} from '../components/intake/types'
+} from '../../components/DocumentIntake/types'
 import './DocumentIntake.scss'
 
 const DOCUMENT_TYPE_OPTIONS: Array<{ value: 'auto' | IntakeDocumentType; label: string }> = [

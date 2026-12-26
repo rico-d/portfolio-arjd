@@ -9,7 +9,7 @@
     "dev:server": "node server/index.js",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "sync:math-tutor-server": "tsc --target es2022 --module commonjs --moduleResolution node --skipLibCheck --rootDir src/components/mathTutor --outDir server/domain/mathTutor src/components/mathTutor/engine/stepChecker.ts src/components/mathTutor/content/questions.ts",
+    "sync:math-tutor-server": "tsc --target es2022 --module commonjs --moduleResolution node --skipLibCheck --rootDir src/components/MathTutor --outDir server/domain/mathTutor src/components/MathTutor/engine/stepChecker.ts src/components/MathTutor/content/questions.ts",
     "test": "node --test server/test/*.test.js",
     "preview": "vite preview"
   },

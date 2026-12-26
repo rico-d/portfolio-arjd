@@ -94,7 +94,7 @@ async function startServer() {
     console.log('   Set MONGO_URI in server/.env to use a persistent database.')
 
     // Seed initial data on first run with in-memory DB
-    const Worker = require('./models/Worker')
+    const Worker = require('./models/WorkerManagement/Worker')
     const count = await Worker.countDocuments()
     if (count === 0) {
       const SEED = require('./seed.data')
@@ -102,7 +102,7 @@ async function startServer() {
       console.log(`Seeded ${SEED.length} workers into memory DB`)
     }
 
-    const Product = require('./models/Product')
+    const Product = require('./models/ECommerce/Product')
     const productCount = await Product.countDocuments()
     if (productCount === 0) {
       const PRODUCT_SEED = require('./seed.products')

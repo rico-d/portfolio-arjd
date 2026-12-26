@@ -1,5 +1,5 @@
-const LoanUser = require('./models/LoanUser')
-const LoanApplication = require('./models/LoanApplication')
+const LoanUser = require('./models/Loans/LoanUser')
+const LoanApplication = require('./models/Loans/LoanApplication')
 const { calculateRiskAssessment } = require('./domain/loanWorkflow')
 
 const DEMO_USERS = [
