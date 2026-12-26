@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { parseMigrationRows, RECORD_TYPES } from "./migrationData";
 
 const ORDER = RECORD_TYPES;
@@ -37,6 +38,8 @@ const css = `
 .mt{--ink:#17263f;--paper:#f3f6f8;--card:#fff;--rule:#c9d6e2;--blue:#1d5fa8;--ok:#1f7a52;--bad:#b3304a;
  background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;max-width:1120px;margin:0 auto;padding:24px 16px;text-align:left}
 .mt h1{font-family:Fraunces,Georgia,serif;font-size:2rem;margin:0 0 4px;color:var(--ink)}
+.mt .header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.mt .header button{margin:0}
 .mt nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:3px double var(--ink);margin:20px 0}
 .mt nav span{padding:8px 12px;opacity:.5}.mt nav span[aria-current]{opacity:1;font-weight:700;border-bottom:3px solid var(--blue)}
 .mt section{background:var(--card);border:1px solid var(--rule);padding:16px;overflow-x:auto}
@@ -69,6 +72,7 @@ function categoryBreakdown(rows) {
 }
 
 export default function MigrationTool() {
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [linked, setLinked] = useState({ source: false, target: false });
   const [map, setMap] = useState({ name: "displayName", code: "reference", amount: "balance" });
@@ -209,7 +213,10 @@ export default function MigrationTool() {
   return (
     <div className="mt">
       <style>{css}</style>
-      <h1>Ledger Bridge</h1>
+      <header className="header">
+        <h1>Ledger Bridge</h1>
+        <button type="button" onClick={() => navigate("/")}>Back to Home</button>
+      </header>
       <p>Move books from LegacyBooks to CloudLedger. Demo with sample data only; no real accounts are connected.</p>
       <nav>{STEPS.map((name, index) => <span key={name} aria-current={index === step ? "step" : undefined}>{name}</span>)}</nav>
       <section aria-live="polite">
