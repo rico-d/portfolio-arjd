@@ -15,6 +15,14 @@ const SEED_WORKERS = [
   { name: 'Jake Ong',        role: 'Backend Developer',  department: 'Engineering', location: 'Remote',  status: 'On Leave', salary: 87000, joinDate: '2020-05-22', email: 'jake@dev.com' },
   { name: 'Karen Sy',        role: 'HR Specialist',      department: 'HR',          location: 'Manila',  status: 'Active',   salary: 60000, joinDate: '2021-12-01', email: 'karen@dev.com' },
   { name: 'Leo Bautista',    role: 'Security Engineer',  department: 'Engineering', location: 'Davao',   status: 'Active',   salary: 92000, joinDate: '2019-03-08', email: 'leo@dev.com' },
+  { name: 'Mia Navarro',     role: 'Business Analyst',    department: 'Analytics',   location: 'Cebu',    status: 'Active',   salary: 76000, joinDate: '2022-09-12', email: 'mia@dev.com' },
+  { name: 'Noah Garcia',     role: 'Product Designer',    department: 'Design',      location: 'Davao',   status: 'Active',   salary: 82000, joinDate: '2021-06-07', email: 'noah@dev.com' },
+  { name: 'Olivia Ramos',    role: 'Recruiter',           department: 'HR',          location: 'Manila',  status: 'Active',   salary: 62000, joinDate: '2023-02-20', email: 'olivia@dev.com' },
+  { name: 'Parker Villanueva', role: 'Account Executive', department: 'Sales',       location: 'Cebu',    status: 'Inactive', salary: 68000, joinDate: '2020-12-14', email: 'parker@dev.com' },
+  { name: 'Quinn Mendoza',   role: 'Content Strategist',  department: 'Marketing',   location: 'Remote',  status: 'Active',   salary: 70000, joinDate: '2022-11-03', email: 'quinn@dev.com' },
+  { name: 'Riley Flores',    role: 'IT Support Engineer', department: 'IT',          location: 'Manila',  status: 'On Leave', salary: 58000, joinDate: '2021-04-26', email: 'riley@dev.com' },
+  { name: 'Sofia Castillo',  role: 'Finance Analyst',     department: 'Finance',     location: 'Davao',   status: 'Active',   salary: 74000, joinDate: '2023-05-15', email: 'sofia@dev.com' },
+  { name: 'Theo Santiago',   role: 'Security Engineer',  department: 'Engineering', location: 'Cebu',    status: 'Active',   salary: 88000, joinDate: '2020-08-31', email: 'theo@dev.com' },
 ]
 
 async function seed() {

@@ -78,6 +78,20 @@ app.use((err, req, res, next) => {
 })
 
 // Use MongoDB Memory Server only when no persistent URI is configured.
+async function seedMinimumRecords(Model, records, identityField, label) {
+  const count = await Model.countDocuments()
+  if (count >= 20) return
+
+  const existingIdentities = new Set(await Model.distinct(identityField))
+  const missingRecords = records.filter((record) => !existingIdentities.has(record[identityField]))
+  const toInsert = missingRecords.slice(0, 20 - count)
+
+  if (toInsert.length > 0) {
+    await Model.insertMany(toInsert)
+    console.log(`Seeded ${toInsert.length} ${label}`)
+  }
+}
+
 async function startServer() {
   const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI
   if (mongoUri) {
@@ -92,24 +106,12 @@ async function startServer() {
     console.log('MongoDB Memory Server running.')
     console.log('⚠  Data is in-memory and will reset on server restart.')
     console.log('   Set MONGO_URI in server/.env to use a persistent database.')
-
-    // Seed initial data on first run with in-memory DB
-    const Worker = require('./models/WorkerManagement/Worker')
-    const count = await Worker.countDocuments()
-    if (count === 0) {
-      const SEED = require('./seed.data')
-      await Worker.insertMany(SEED)
-      console.log(`Seeded ${SEED.length} workers into memory DB`)
-    }
-
-    const Product = require('./models/ECommerce/Product')
-    const productCount = await Product.countDocuments()
-    if (productCount === 0) {
-      const PRODUCT_SEED = require('./seed.products')
-      await Product.insertMany(PRODUCT_SEED)
-      console.log(`Seeded ${PRODUCT_SEED.length} products into memory DB`)
-    }
   }
+
+  const Worker = require('./models/WorkerManagement/Worker')
+  const Product = require('./models/ECommerce/Product')
+  await seedMinimumRecords(Worker, require('./seed.data'), 'email', 'workers')
+  await seedMinimumRecords(Product, require('./seed.products'), 'name', 'products')
 
   app.listen(PORT, () => console.log(`Server running → http://localhost:${PORT}`))
 }

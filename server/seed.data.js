@@ -12,4 +12,12 @@ module.exports = [
   { name: 'Jack Wilson',    role: 'Sales Executive',    department: 'Sales',       location: 'Dallas',      status: 'Active',   salary: 78000,  joinDate: '2023-01-08', email: 'jack@example.com'    },
   { name: 'Karen Davis',    role: 'Marketing Manager',  department: 'Marketing',   location: 'Miami',       status: 'On Leave', salary: 93000,  joinDate: '2020-10-19', email: 'karen@example.com'   },
   { name: 'Leo Thompson',   role: 'Full Stack Developer', department: 'Engineering', location: 'Portland',  status: 'Active',   salary: 102000, joinDate: '2022-07-25', email: 'leo@example.com'     },
+  { name: 'Mia Patel',       role: 'Business Analyst',    department: 'Analytics',   location: 'Denver',     status: 'Active',   salary: 86000,  joinDate: '2022-09-12', email: 'mia@example.com'      },
+  { name: 'Noah Reed',       role: 'Product Designer',    department: 'Design',      location: 'Austin',     status: 'Active',   salary: 91000,  joinDate: '2021-06-07', email: 'noah@example.com'     },
+  { name: 'Olivia Brooks',   role: 'Recruiter',           department: 'HR',          location: 'Chicago',    status: 'Active',   salary: 74000,  joinDate: '2023-02-20', email: 'olivia@example.com'   },
+  { name: 'Parker Cole',     role: 'Account Executive',   department: 'Sales',       location: 'Boston',     status: 'Inactive', salary: 81000,  joinDate: '2020-12-14', email: 'parker@example.com'   },
+  { name: 'Quinn Rivera',    role: 'Content Strategist',  department: 'Marketing',   location: 'Seattle',    status: 'Active',   salary: 79000,  joinDate: '2022-11-03', email: 'quinn@example.com'    },
+  { name: 'Riley Morgan',    role: 'IT Support Engineer', department: 'IT',          location: 'New York',   status: 'On Leave', salary: 72000,  joinDate: '2021-04-26', email: 'riley@example.com'    },
+  { name: 'Sofia Bennett',   role: 'Finance Analyst',     department: 'Finance',     location: 'Miami',      status: 'Active',   salary: 88000,  joinDate: '2023-05-15', email: 'sofia@example.com'    },
+  { name: 'Theo Wallace',    role: 'Security Engineer',  department: 'Engineering', location: 'Portland',   status: 'Active',   salary: 108000, joinDate: '2020-08-31', email: 'theo@example.com'     },
 ]
