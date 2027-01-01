@@ -1,9 +1,15 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
-import Omorson from './Omorson'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import OmorsonPage from './Omorson'
+import { MATERIALS_KEY, saveMaterial } from '../../components/Omorson/materialRepository'
 
+function Omorson() {
+  return <Routes><Route path="/omorson/*" element={<OmorsonPage />} /></Routes>
+}
+
+beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 describe('Omorson portfolio sample', () => {
@@ -60,6 +66,20 @@ describe('Omorson portfolio sample', () => {
     expect(within(section).getByText('Unit: pail')).toBeTruthy()
   })
 
+  it('shows an illustration for every sample material and a placeholder for unknown additions', () => {
+    saveMaterial({ description: 'Demo pressure gauge', category: 'Equipment', unit: 'piece' })
+    render(<MemoryRouter initialEntries={['/omorson']}><Omorson /></MemoryRouter>)
+    const list = screen.getByRole('list', { name: 'Sample materials' })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows).toHaveLength(16)
+    for (const row of rows.slice(0, -1)) {
+      expect(within(row).getByRole('img').querySelector('use')?.getAttribute('href')).not.toContain('#unavailable')
+    }
+    expect(within(rows[0]).getByRole('img', { name: /Illustration of Ball valve/ }).querySelector('use')?.getAttribute('href')).toContain('#ball-valve')
+    expect(within(rows[2]).getByRole('img').querySelector('use')?.getAttribute('href')).toContain('#ball-valve-pvc')
+    expect(within(rows[15]).getByRole('img', { name: 'Illustration unavailable for Demo pressure gauge' }).querySelector('use')?.getAttribute('href')).toContain('#unavailable')
+  })
+
   it('filters materials by category and search, including no matches', async () => {
     const user = userEvent.setup()
     render(
@@ -78,6 +98,23 @@ describe('Omorson portfolio sample', () => {
     await user.selectOptions(within(section).getByLabelText('Material category'), 'Pipe fittings')
     expect(within(section).getByText('No sample materials match your search and category.')).toBeTruthy()
     expect(within(section).getByRole('status').textContent).toBe('0 materials shown')
+  })
+
+  it('updates the public catalogue when materials change in another tab', () => {
+    render(<MemoryRouter initialEntries={['/omorson']}><Omorson /></MemoryRouter>)
+    saveMaterial({ description: 'Demo pressure gauge', category: 'Equipment', unit: 'piece' })
+    fireEvent(window, new StorageEvent('storage', { key: MATERIALS_KEY }))
+    const section = screen.getByRole('region', { name: 'Materials for industrial work' })
+    expect(within(section).getByText('Demo pressure gauge')).toBeTruthy()
+  })
+
+  it('shows a storage error without replacing invalid saved materials', () => {
+    localStorage.setItem(MATERIALS_KEY, '{bad data')
+    render(<MemoryRouter initialEntries={['/omorson']}><Omorson /></MemoryRouter>)
+    const section = screen.getByRole('region', { name: 'Materials for industrial work' })
+    expect(within(section).getByRole('alert').textContent).toContain('invalid')
+    expect(within(section).queryByText('Gypsum putty')).toBeNull()
+    expect(localStorage.getItem(MATERIALS_KEY)).toBe('{bad data')
   })
 
   it('filters fictional projects by sector and status', async () => {

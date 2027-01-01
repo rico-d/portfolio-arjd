@@ -41,7 +41,7 @@ function App() {
           }
         />
         <Route
-          path="/omorson"
+          path="/omorson/*"
           element={
             <Suspense fallback={<div className="omorson-loading" role="status">Loading Omorson sample...</div>}>
               <Omorson />

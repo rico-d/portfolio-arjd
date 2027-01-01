@@ -241,10 +241,31 @@ property; dining and event visuals remain illustrations.
 A fictional Philippine engineering, procurement and construction company website concept.
 Explore the interactive project lifecycle, services, fictional projects and openings, safety
 commitments, and a searchable sample materials catalogue. Material examples are adapted from a
-2014–2015 list and are not current quotations or availability. This is a frontend-only demo;
+2014–2015 list and are not current quotations or availability. Product images are illustrative;
+unrecognized materials show an unavailable placeholder. This is a frontend-only demo;
 the company and projects are fictional.
 
 Open locally: `/omorson`
+
+The Login button lets employees or admins enter a **browser-only demo**, not real authentication. Employees
+sign in with a fictional number from 1–50 at `/omorson/login/employee`; choosing Admin enters
+the admin demo without credentials. Do not enter real personal data. The time clock uses
+12-hour Philippine time, while timestamps are stored in UTC.
+
+The fictional roster and time entries are stored in this browser's `localStorage`; sessions
+are kept per tab in `sessionStorage`. On first use, fictional weekday time records are added
+for the past four weeks, excluding today; one or two sample arrivals are late. Existing entries
+are preserved, and days overlapping an existing shift are not seeded. Records are labelled as
+demo samples. Clearing site data removes them. Resetting demo data restores the 50 fictional
+employees and sample history and removes recorded entries. This local-only example is not secure,
+is not synchronized between devices, and does not provide concurrency guarantees across tabs.
+Storage errors are displayed; invalid saved data is not automatically overwritten.
+Admins can add, edit and delete catalogue materials in the existing four categories. These
+changes are also stored in this browser and appear on the public catalogue; they are not a
+live inventory and are not affected by the employee-data reset.
+The admin workspace has separate Employees, Time Records and Materials views with search
+and five items per page. Select an employee to see their last 28 days in a calendar; older
+or future records remain available under Other dates.
 
 ## Technology Stack
 

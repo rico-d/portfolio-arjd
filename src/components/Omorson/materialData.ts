@@ -1,4 +1,5 @@
-export type MaterialCategory = 'Valves' | 'Pipe fittings' | 'Building materials' | 'Equipment'
+export const MATERIAL_CATEGORIES = ['Valves', 'Pipe fittings', 'Building materials', 'Equipment'] as const
+export type MaterialCategory = (typeof MATERIAL_CATEGORIES)[number]
 
 export interface Material {
   description: string
