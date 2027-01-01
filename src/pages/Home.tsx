@@ -108,6 +108,15 @@ const portfolioSamples: PortfolioSample[] = [
     buttonLabel: 'Open Math Tutor',
     image: '/screenshots/math-tutor-1440x1080.png',
   },
+  {
+    id: 'ricos-hotel',
+    title: "Rico's Hotel",
+    description: 'A Filipino-inspired hotel website and direct-booking demo with fictional Philippine rooms, dining, events and Manila-time policies.',
+    tags: ['Hospitality', 'Booking Website', 'PHP', 'Filipino Design', 'Demo'],
+    route: '/ricos-hotel',
+    buttonLabel: "Open Rico's Hotel",
+    image: '/screenshots/ricos-hotel-1440x1080.png',
+  },
 ]
 
 const navigationSections = [

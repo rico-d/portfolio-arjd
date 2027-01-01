@@ -215,6 +215,23 @@ The standalone backend contains generated CommonJS copies of the shared question
 checker. After changing those TypeScript sources, run `npm run sync:math-tutor-server` and include
 the regenerated files. The checker test runs the same cases against both implementations.
 
+### 8. Rico's Hotel
+
+![Rico's Hotel at 1440×1080](public/screenshots/ricos-hotel-1440x1080.png)
+
+Phase 1 adds the public, guest-facing shell for a fictional Filipino hotel. It includes
+responsive navigation, seed-based room and page content, room detail views, Hotels structured
+metadata, enquiries and event form placeholders, accessibility fallbacks and the Philippine
+configuration for PHP, `en-PH`, Manila time and 12% VAT.
+
+Open `/ricos-hotel`. The demo is browser-only and clearly labels that no real booking or payment
+is available. No real guest, room, contact or payment data is processed.
+
+The hotel now includes a seven-phase portfolio implementation: public pages, mock search and
+pricing, browser booking lifecycle, role-switchable admin demo, Express/PostgreSQL API modes,
+mock/PayMongo payment boundaries and handover documentation. Open `/ricos-hotel/admin` for the
+demo administration portal. Real bookings and payments are not enabled by default.
+
 ## Technology Stack
 
 - Frontend: React 19, TypeScript, Vite, Material UI, Redux Toolkit
@@ -286,4 +303,4 @@ If neither MongoDB URI is configured, the server starts MongoDB Memory Server an
 
 ## Deployment
 
-The existing Render configuration builds the Vite frontend and serves it together with the Express API. Static Web Apps configuration preserves SPA routing for `/tables`, `/ecommerce`, `/loans`, `/document-intake`, `/migration-tool`, and `/housing-admin`.
+The existing Render configuration builds the Vite frontend and serves it together with the Express API. Static Web Apps configuration preserves SPA routing for `/tables`, `/ecommerce`, `/loans`, `/document-intake`, `/migration-tool`, `/housing-admin`, `/math-tutor`, and `/ricos-hotel`.

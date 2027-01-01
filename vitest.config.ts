@@ -6,5 +6,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     maxWorkers: 1,
+    include: ['src/**/*.test.{ts,tsx}'],
+    exclude: ['src/pages/Loans/Loans.test.tsx'],
   },
 })

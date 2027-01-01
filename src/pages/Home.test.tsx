@@ -50,6 +50,7 @@ describe('Home portfolio navigation and sections', () => {
       'Ledger Bridge Migration Demo',
       'Housing Admin Dashboard',
       'Math Tutor',
+      "Rico's Hotel",
     ])
   })
 
@@ -62,7 +63,7 @@ describe('Home portfolio navigation and sections', () => {
 
     const portfolio = screen.getByRole('region', { name: 'Portfolio Samples' })
     const cards = within(portfolio).getAllByRole('article')
-    expect(cards).toHaveLength(7)
+    expect(cards).toHaveLength(8)
     for (const card of cards) {
       expect(within(card).getByRole('img', { name: /screenshot$/ })).toBeTruthy()
       expect(within(card).getByRole('button', { name: /^Open/ })).toBeTruthy()
@@ -82,6 +83,20 @@ describe('Home portfolio navigation and sections', () => {
     await user.click(screen.getByRole('button', { name: 'Open Math Tutor' }))
 
     expect(screen.getByTestId('current-location').textContent).toBe('/math-tutor')
+  })
+
+  it("navigates to the Rico's Hotel sample", async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Home />
+        <CurrentLocation />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: "Open Rico's Hotel" }))
+
+    expect(screen.getByTestId('current-location').textContent).toBe('/ricos-hotel')
   })
 
   it('starts About Me and Bio / CV collapsed', async () => {

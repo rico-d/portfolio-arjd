@@ -10,6 +10,7 @@ import MigrationTool from './pages/LedgerBridge/MigrationTool'
 import HousingAdmin from './pages/HousingAdmin/HousingAdmin'
 
 const MathTutor = lazy(() => import('./pages/MathTutor/MathTutor'))
+const RicosHotel = lazy(() => import('./pages/RicosHotel/RicosHotel'))
 
 function App() {
   return (
@@ -22,6 +23,14 @@ function App() {
         <Route path="/document-intake" element={<DocumentIntake />} />
         <Route path="/migration-tool" element={<MigrationTool />} />
         <Route path="/housing-admin" element={<HousingAdmin />} />
+        <Route
+          path="/ricos-hotel/*"
+          element={
+            <Suspense fallback={<div className="hotel-loading" role="status">Loading Rico's Hotel demo...</div>}>
+              <RicosHotel />
+            </Suspense>
+          }
+        />
         <Route
           path="/math-tutor"
           element={

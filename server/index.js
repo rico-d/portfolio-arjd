@@ -10,6 +10,10 @@ const loanRoutes     = require('./routes/loans')
 const intakeRoutes   = require('./routes/intake')
 const { seedLoans }  = require('./seed.loans')
 const { createHousingRouter } = require('./routes/housing')
+const { createHotelRouter } = require('./routes/hotel')
+const { MemoryHotelRepository, PostgresHotelRepository } = require('./repositories/hotel/hotelRepository')
+const { MockPaymentProvider, PayMongoPaymentProvider } = require('./services/hotel/paymentProvider')
+const { createPayMongoWebhookRouter } = require('./routes/hotelPayments')
 
 const app  = express()
 const PORT = process.env.PORT || 5000
@@ -33,7 +37,33 @@ app.use(cors({
     }
   }
 }))
-app.use(express.json())
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('X-Frame-Options', 'DENY')
+  next()
+})
+
+let hotelRepository
+let paymentProvider
+if (process.env.HOTEL_API_ENABLED === 'true') {
+  hotelRepository = process.env.HOTEL_DATABASE_URL
+    ? new PostgresHotelRepository(process.env.HOTEL_DATABASE_URL)
+    : new MemoryHotelRepository()
+  paymentProvider = process.env.HOTEL_PAYMENT_PROVIDER === 'paymongo'
+    ? new PayMongoPaymentProvider({ secretKey: process.env.PAYMONGO_SECRET_KEY })
+    : new MockPaymentProvider()
+  app.use(
+    '/api/hotel/webhooks/paymongo',
+    express.raw({ type: 'application/json' }),
+    createPayMongoWebhookRouter({
+      webhookSecret: process.env.PAYMONGO_WEBHOOK_SECRET,
+      paymentProvider,
+    }),
+  )
+}
+
+app.use(express.json({ limit: '100kb' }))
 
 // Routes
 app.use('/api/workers', workerRoutes)
@@ -42,6 +72,9 @@ app.use('/api/orders', orderRoutes)
 app.use('/api/loans', loanRoutes)
 app.use('/api/intake', intakeRoutes)
 app.use('/api/housing', createHousingRouter())
+if (process.env.HOTEL_API_ENABLED === 'true') {
+  app.use('/api/hotel', createHotelRouter({ repository: hotelRepository, paymentProvider }))
+}
 if (process.env.MATH_TUTOR_API_ENABLED === 'true') {
   const { createMathTutorRouter } = require('./routes/mathTutor')
   app.use('/api/math-tutor', createMathTutorRouter())
@@ -114,6 +147,14 @@ async function startServer() {
   await seedMinimumRecords(Product, require('./seed.products'), 'name', 'products')
 
   app.listen(PORT, () => console.log(`Server running → http://localhost:${PORT}`))
+  if (hotelRepository?.releaseExpiredHolds) {
+    const sweep = setInterval(() => {
+      hotelRepository.releaseExpiredHolds().catch((error) => {
+        console.error('Hotel hold sweep failed:', error.message)
+      })
+    }, 60 * 1000)
+    sweep.unref()
+  }
 }
 
 startServer().catch((err) => { console.error(err); process.exit(1) })
