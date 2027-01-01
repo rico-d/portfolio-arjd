@@ -1,4 +1,5 @@
 import { MATERIAL_CATEGORIES, materials, type Material } from './materialData'
+import { readWorkforce } from './workforce/repository'
 
 export const MATERIALS_KEY = 'omorson:materials:v1'
 export type CatalogMaterial = Material & { id: string }
@@ -68,6 +69,9 @@ export function saveMaterial(material: Material, original?: CatalogMaterial): Ca
 export function deleteMaterial(original: CatalogMaterial): CatalogMaterial[] {
   const list = readMaterials()
   const originalIndex = findOriginal(list, original)
+  if (readWorkforce().projects?.some((project) => project.materials.some((item) => item.materialId === original.id))) {
+    throw new Error('This material is assigned to a project. Remove it from all projects before deleting it.')
+  }
   const next = list.filter((_, index) => index !== originalIndex)
   writeMaterials(next)
   return next

@@ -5,7 +5,9 @@ import Modal from './Modal'
 import Pagination from './Pagination'
 import TimeCalendar from './TimeCalendar'
 import { usePagination } from './usePagination'
-import { deleteEmployee, readWorkforce, resetWorkforce, saveEmployee } from './repository'
+import { deleteEmployee, readWorkforce, saveEmployee, WORKFORCE_KEY } from './repository'
+import { resetDemoWorkforce } from './projectRepository'
+import ProjectAdmin from './ProjectAdmin'
 import { manilaDay } from './time'
 import { DEPARTMENTS, type Employee, type WorkforceData } from './types'
 import MaterialAdmin from '../MaterialAdmin'
@@ -39,7 +41,7 @@ function EmployeeTimeRecords({ employee, data, expanded, onToggle }: {
 export default function Admin() {
   const { search: locationSearch, hash } = useLocation()
   const requestedView = new URLSearchParams(locationSearch).get('view')
-  const view = requestedView === 'materials' || requestedView === 'time-records'
+  const view = requestedView === 'materials' || requestedView === 'time-records' || requestedView === 'projects'
     ? requestedView
     : requestedView === 'roster' ? 'roster' : hash === '#omorson-admin-materials' ? 'materials' : 'roster'
   const contentRef = useRef<HTMLDivElement>(null)
@@ -63,6 +65,13 @@ export default function Admin() {
   useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0
   }, [view])
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key === WORKFORCE_KEY || event.key === null) setState(initialData())
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
   const closeDialog = useCallback(() => {
     setDialog(null)
     setError('')
@@ -136,7 +145,7 @@ export default function Admin() {
         setState({ data: deleteEmployee(dialog.employee.number), error: '' })
         setMessage('Employee and their time entries deleted.')
       } else if (dialog?.kind === 'reset') {
-        setState({ data: resetWorkforce(), error: '' })
+        setState({ data: resetDemoWorkforce(), error: '' })
         setMessage('Demo data reset.')
       }
       closeDialog()
@@ -153,10 +162,11 @@ export default function Admin() {
       </header>
       <p className="omorson__adminNotice">Demo only. Browser-local data; not secure authentication.</p>
       <nav className="omorson__adminNav" aria-label="Admin sections">
-        <Link to="?view=roster" aria-current={view !== 'materials' ? 'page' : undefined}>Employees</Link>
+        <Link to="?view=roster" aria-current={view === 'roster' || view === 'time-records' ? 'page' : undefined}>Employees</Link>
         <Link to="?view=materials" aria-current={view === 'materials' ? 'page' : undefined}>Materials</Link>
+        <Link to="?view=projects" aria-current={view === 'projects' ? 'page' : undefined}>Projects</Link>
       </nav>
-      {view !== 'materials' && (
+      {(view === 'roster' || view === 'time-records') && (
         <nav className="omorson__adminSubnav" aria-label="Employees submenu">
           <Link to="?view=roster" aria-current={view === 'roster' ? 'page' : undefined}>Employee roster</Link>
           <Link to="?view=time-records" aria-current={view === 'time-records' ? 'page' : undefined}>Time records</Link>
@@ -165,7 +175,7 @@ export default function Admin() {
       <div ref={contentRef} className="omorson__adminContent" role="region" aria-label="Admin content" tabIndex={0}>
         {view === 'materials' ? <MaterialAdmin /> : !data ? (
           <div><p role="alert">{state.error}</p><button type="button" onClick={() => setState(initialData())}>Try again</button></div>
-        ) : view === 'time-records' ? (
+        ) : view === 'projects' ? <ProjectAdmin data={data} onChange={(updated) => setState({ data: updated, error: '' })} /> : view === 'time-records' ? (
           <section className="omorson__timeWorkspace" aria-labelledby="omorson-admin-history">
             <div className="omorson__timeSidebar">
               <h2 id="omorson-admin-history">Employee time records</h2>
@@ -195,7 +205,7 @@ export default function Admin() {
               <button type="button" className="omorson__workPrimary" disabled={availableNumber === undefined} onClick={openAdd}>Add employee</button>
               <button type="button" className="omorson__workSecondary" onClick={() => { setError(''); setMessage(''); setDialog({ kind: 'reset' }) }}>Reset demo data</button>
             </div>
-            <p>Resetting demo data affects employees and time records only.</p>
+            <p>Resetting demo data restores employees, time records and projects. Materials are unchanged.</p>
             {availableNumber === undefined && <p>All 50 employee numbers are in use. Delete an employee to add another.</p>}
             {message && <p role="status">{message}</p>}
             {error && !dialog && <p className="omorson__workError" role="alert">{error}</p>}
@@ -245,7 +255,7 @@ export default function Admin() {
             </form>
           ) : (
             <>
-              <p>{dialog.kind === 'delete' ? `Delete ${dialog.employee.firstName} ${dialog.employee.lastName} and all their time entries?` : 'Restore all 50 fictional employees, replace existing time entries with sample history, and delete recorded entries? This cannot be undone.'}</p>
+              <p>{dialog.kind === 'delete' ? `Delete ${dialog.employee.firstName} ${dialog.employee.lastName}, all their time entries and project assignments?` : 'Restore all 50 fictional employees, sample time entries and projects? Recorded time entries and project changes will be lost. Materials are unchanged. This cannot be undone.'}</p>
               {error && <p className="omorson__workError" role="alert">{error}</p>}
               <div className="omorson__workActions"><button type="button" className="omorson__workSecondary" onClick={closeDialog}>Cancel</button><button type="button" className="omorson__workPrimary" onClick={confirm}>{dialog.kind === 'delete' ? 'Delete employee' : 'Reset demo data'}</button></div>
             </>

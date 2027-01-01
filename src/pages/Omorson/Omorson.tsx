@@ -45,8 +45,9 @@ function RequireRole({ role, children }: { role: 'employee' | 'admin'; children:
 
 export default function Omorson() {
   const isAdmin = useMatch('/omorson/admin')
+  const isEmployee = useMatch('/omorson/employee')
   return (
-    <main className={isAdmin ? 'omorson omorson--admin' : 'omorson'}>
+    <main className={isAdmin ? 'omorson omorson--admin' : isEmployee ? 'omorson omorson--employee' : 'omorson'}>
       <Routes>
         <Route index element={<PublicSite />} />
         <Route path="login/employee" element={<Login role="employee" />} />

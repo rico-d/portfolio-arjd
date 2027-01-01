@@ -1,0 +1,96 @@
+.omorson-projectAdmin {
+  &__search {
+    display: grid;
+    gap: 6px;
+    margin-top: 20px;
+    max-width: 32rem;
+    font-weight: 700;
+  }
+
+  &__search input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font: inherit;
+  }
+
+  &__list, &__items {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  &__list {
+    border-top: 2px solid var(--ink);
+  }
+
+  &__list li, &__items li, &__itemHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  &__list li {
+    border-bottom: 1px solid var(--line);
+    padding: 14px 0;
+  }
+
+  &__list li span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  &__detail {
+    margin-top: 24px;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  &__detail h4 {
+    margin: 16px 0 8px;
+  }
+
+  &__form fieldset {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--line);
+  }
+
+  &__form legend {
+    font-weight: 700;
+  }
+
+  &__form fieldset > button, &__assignment > button {
+    justify-self: start;
+  }
+
+  &__items li {
+    padding: 6px 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__assignment {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--line);
+  }
+
+  &__assignment p {
+    margin: 0;
+  }
+
+  @media (max-width: 600px) {
+    &__list li, &__itemHeader {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  }
+}

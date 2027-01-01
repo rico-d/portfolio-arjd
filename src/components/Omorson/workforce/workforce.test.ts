@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteEmployee, readWorkforce, recordTime, resetWorkforce, saveEmployee, WORKFORCE_KEY } from './repository'
 import { addSampleHistory, createSeedData } from './seed'
-import { entriesForManilaDay, formatManilaClock, formatManilaDate, lastFourWeeks, manilaDay } from './time'
+import { entriesForManilaDay, formatManilaClock, formatManilaDate, lastFourWeeks, manilaDay, manilaMonthsAhead } from './time'
+import { deleteProject, ensureProjects, resetDemoWorkforce, saveProject } from './projectRepository'
+import { deleteMaterial, readMaterials, saveMaterial } from '../materialRepository'
 
 beforeEach(() => {
   localStorage.clear()
@@ -112,5 +114,74 @@ describe('Philippine time', () => {
     expect(formatManilaClock(instant)).toBe('12:30:45 AM')
     expect(formatManilaClock(new Date('2024-01-02T09:07:08.000Z'))).toBe('05:07:08 PM')
     expect(formatManilaDate(instant)).toContain('January 2, 2024')
+  })
+
+  it('clamps six-month boundaries at the end of shorter months', () => {
+    expect(manilaMonthsAhead(new Date('2027-08-31T04:00:00Z'), 6)).toBe('2028-02-29')
+    expect(manilaMonthsAhead(new Date('2026-08-31T04:00:00Z'), 6)).toBe('2027-02-28')
+    expect(manilaMonthsAhead(new Date('2027-01-31T04:00:00Z'), 6)).toBe('2027-07-31')
+  })
+
+  describe('Omorson projects', () => {
+    it('initializes ten projects with material quantities without replacing employee records', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2027-01-01T04:00:00Z'))
+      recordTime(1, 'in')
+      const data = ensureProjects()
+      expect(data.projects).toHaveLength(10)
+      expect(data.projects?.[0].name).toBe('Azure Residences Maintenance')
+      expect(data.projects?.every((project) => project.materials.length > 0 && project.assignments.length > 0)).toBe(true)
+      expect(data.projects?.[0].startDate).toBe('2026-11-17')
+      expect(data.projects?.[0].endDate).toBe('2027-04-01')
+      expect(data.entries.some((entry) => entry.employeeNumber === 1 && !entry.source)).toBe(true)
+      expect(ensureProjects()).toEqual(data)
+    })
+
+    it('validates assignments, dates, quantities and concurrent edits', () => {
+      const original = ensureProjects().projects![0]
+      const material = readMaterials()[0]
+      const assignment = { employeeNumber: 1, offsiteDates: [original.startDate, original.endDate] }
+      const updated = { ...original, name: 'Updated project', assignments: [assignment], materials: [{ materialId: material.id, quantity: 1.5 }] }
+      expect(saveProject(updated, original).projects?.find((project) => project.id === original.id)).toEqual(updated)
+      expect(() => saveProject({ ...updated, name: 'Stale edit' }, original)).toThrow('changed')
+      expect(() => saveProject({ ...updated, startDate: '2027-02-30' }, updated)).toThrow('valid project dates')
+      expect(() => saveProject({ ...updated, materials: [{ materialId: material.id, quantity: 0 }] }, updated)).toThrow('quantities')
+      expect(() => saveProject({ ...updated, assignments: [{ ...assignment, offsiteDates: ['1900-01-01'] }] }, updated)).toThrow('within the project dates')
+      expect(() => saveProject({ ...updated, assignments: [assignment, assignment] }, updated)).toThrow('assignments')
+      expect(() => saveProject({ ...updated, materials: [{ materialId: 'missing', quantity: 1 }] }, updated)).toThrow('material no longer exists')
+      expect(() => saveProject({ ...updated, assignments: [{ employeeNumber: 99, offsiteDates: [] }] }, updated)).toThrow('assignments')
+      expect(() => deleteProject(original)).toThrow('changed')
+      expect(deleteProject(updated).projects).toHaveLength(9)
+    })
+
+    it('preserves multiple deployments when renumbering and removes them when an employee is deleted', () => {
+      const data = ensureProjects()
+      const employee = data.employees[0]
+      expect(data.projects?.filter((project) => project.assignments.some((item) => item.employeeNumber === 1)).length).toBeGreaterThan(1)
+      deleteEmployee(50)
+      const moved = saveEmployee({ ...employee, number: 50 }, 1)
+      expect(moved.projects?.some((project) => project.assignments.some((item) => item.employeeNumber === 1))).toBe(false)
+      expect(moved.projects?.filter((project) => project.assignments.some((item) => item.employeeNumber === 50)).length).toBeGreaterThan(1)
+      const deleted = deleteEmployee(50)
+      expect(deleted.projects?.some((project) => project.assignments.some((item) => item.employeeNumber === 50))).toBe(false)
+    })
+
+    it('blocks deletion of assigned materials and resets projects without changing materials', () => {
+      const project = ensureProjects().projects![0]
+      const material = readMaterials().find((item) => item.id === project.materials[1].materialId)!
+      expect(() => deleteMaterial(material)).toThrow('assigned to a project')
+      const next = { ...project, materials: [] }
+      saveProject(next, project)
+      expect(() => deleteMaterial(material)).toThrow('assigned to a project')
+      const other = readWorkforce().projects!.find((item) => item.materials.some((entry) => entry.materialId === material.id))!
+      saveProject({ ...other, materials: other.materials.filter((entry) => entry.materialId !== material.id) }, other)
+      expect(deleteMaterial(material).some((item) => item.id === material.id)).toBe(false)
+      saveMaterial({ description: 'Custom demo material', category: 'Equipment', unit: 'piece' })
+      const before = readMaterials()
+      const restored = resetDemoWorkforce()
+      expect(restored.projects).toHaveLength(10)
+      expect(restored.projects?.[0].materials.length).toBeGreaterThan(0)
+      expect(readMaterials()).toEqual(before)
+    })
   })
 })

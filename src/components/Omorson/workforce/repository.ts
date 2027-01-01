@@ -1,5 +1,6 @@
 import { addSampleHistory, createSeedData } from './seed'
-import { DEPARTMENTS, type Employee, type TimeEntry, type WorkforceData } from './types'
+import { isProject } from './projectValidation'
+import { DEPARTMENTS, type Employee, type OmorsonProject, type TimeEntry, type WorkforceData } from './types'
 
 export const WORKFORCE_KEY = 'omorson:workforce:v1'
 
@@ -32,7 +33,8 @@ function isTimeEntry(value: unknown): value is TimeEntry {
 function isWorkforceData(value: unknown): value is WorkforceData {
   if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.employees) || !Array.isArray(value.entries) ||
       (value.sampleHistorySeeded !== undefined && value.sampleHistorySeeded !== true)) return false
-  if (!value.employees.every(isEmployee) || !value.entries.every(isTimeEntry)) return false
+  if (!value.employees.every(isEmployee) || !value.entries.every(isTimeEntry) ||
+      (value.projects !== undefined && (!Array.isArray(value.projects) || !value.projects.every(isProject)))) return false
   const employees: Employee[] = value.employees
   const entries: TimeEntry[] = value.entries
   const numbers = new Set(employees.map((employee) => employee.number))
@@ -40,7 +42,11 @@ function isWorkforceData(value: unknown): value is WorkforceData {
   return numbers.size === employees.length &&
     new Set(entries.map((entry) => entry.id)).size === entries.length &&
     new Set(openNumbers).size === openNumbers.length &&
-    entries.every((entry) => numbers.has(entry.employeeNumber))
+    entries.every((entry) => numbers.has(entry.employeeNumber)) &&
+    (value.projects === undefined || (
+      new Set(value.projects.map((project) => project.id)).size === value.projects.length &&
+      value.projects.every((project) => project.assignments.every((assignment) => numbers.has(assignment.employeeNumber)))
+    ))
 }
 
 export function readWorkforce(): WorkforceData {
@@ -78,6 +84,14 @@ function writeWorkforce(data: WorkforceData): void {
   }
 }
 
+export function replaceProjects(projects: OmorsonProject[]): WorkforceData {
+  const data = readWorkforce()
+  const next = { ...data, projects }
+  if (!isWorkforceData(next)) throw new Error('Project data is invalid or references an unknown employee.')
+  writeWorkforce(next)
+  return next
+}
+
 export function saveEmployee(employee: Employee, originalNumber?: number): WorkforceData {
   if (!isEmployee(employee)) throw new Error('Enter a number from 1 to 50, a name, department and position.')
   const data = readWorkforce()
@@ -95,6 +109,11 @@ export function saveEmployee(employee: Employee, originalNumber?: number): Workf
       : data.employees.map((item) => item.number === originalNumber ? clean : item),
     entries: originalNumber === undefined ? data.entries : data.entries.map((entry) =>
       entry.employeeNumber === originalNumber ? { ...entry, employeeNumber: clean.number } : entry),
+    projects: data.projects?.map((project) => ({
+      ...project,
+      assignments: project.assignments.map((assignment) =>
+        assignment.employeeNumber === originalNumber ? { ...assignment, employeeNumber: clean.number } : assignment),
+    })),
   }
   writeWorkforce(next)
   return next
@@ -107,14 +126,20 @@ export function deleteEmployee(number: number): WorkforceData {
     ...data,
     employees: data.employees.filter((employee) => employee.number !== number),
     entries: data.entries.filter((entry) => entry.employeeNumber !== number),
+    projects: data.projects?.map((project) => ({
+      ...project,
+      assignments: project.assignments.filter((assignment) => assignment.employeeNumber !== number),
+    })),
   }
   writeWorkforce(next)
   return next
 }
 
-export function resetWorkforce(): WorkforceData {
-  readWorkforce()
-  const data = addSampleHistory(createSeedData(), new Date())
+export function resetWorkforce(projects?: OmorsonProject[]): WorkforceData {
+  const previous = readWorkforce()
+  if (previous.projects && !projects) throw new Error('Project demo data must also be restored when resetting employees.')
+  const data = { ...addSampleHistory(createSeedData(), new Date()), ...(projects ? { projects } : {}) }
+  if (!isWorkforceData(data)) throw new Error('Could not restore project demo data.')
   writeWorkforce(data)
   return data
 }

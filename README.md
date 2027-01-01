@@ -257,15 +257,22 @@ are kept per tab in `sessionStorage`. On first use, fictional weekday time recor
 for the past four weeks, excluding today; one or two sample arrivals are late. Existing entries
 are preserved, and days overlapping an existing shift are not seeded. Records are labelled as
 demo samples. Clearing site data removes them. Resetting demo data restores the 50 fictional
-employees and sample history and removes recorded entries. This local-only example is not secure,
+employees, sample history and ten sample projects, replacing recorded entries and project changes.
+Sample projects use materials still present in the catalogue. This local-only example is not secure,
 is not synchronized between devices, and does not provide concurrency guarantees across tabs.
 Storage errors are displayed; invalid saved data is not automatically overwritten.
 Admins can add, edit and delete catalogue materials in the existing four categories. These
 changes are also stored in this browser and appear on the public catalogue; they are not a
-live inventory and are not affected by the employee-data reset.
-The admin workspace has separate Employees, Time Records and Materials views with search
+live inventory and are not affected by the employee-data reset. A material assigned to a project
+must be removed from all projects before it can be deleted.
+The admin workspace has separate Employees, Time Records, Materials and Projects views with search
 and five items per page. Select an employee to see their last 28 days in a calendar; older
-or future records remain available under Other dates.
+or future records remain available under Other dates. Admins can manage project dates, material
+quantities, multiple employee deployments and employee-specific off-site dates. Employees can
+see their current projects and upcoming off-site dates. Project dates are inclusive and use
+Philippine time. The employee calendar navigates month by month from the last four weeks through
+six calendar months ahead, showing scheduled projects and off-site dates alongside recorded shifts.
+Managed projects are separate from the public project concepts.
 
 ## Technology Stack
 

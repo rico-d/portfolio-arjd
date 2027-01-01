@@ -18,11 +18,21 @@ export interface TimeEntry {
   source?: 'sample'
 }
 
+export interface OmorsonProject {
+  id: string
+  name: string
+  startDate: string
+  endDate: string
+  materials: { materialId: string; quantity: number }[]
+  assignments: { employeeNumber: number; offsiteDates: string[] }[]
+}
+
 export interface WorkforceData {
   version: 1
   employees: Employee[]
   entries: TimeEntry[]
   sampleHistorySeeded?: true
+  projects?: OmorsonProject[]
 }
 
 export type DemoSession = { role: 'admin' } | { role: 'employee'; employeeNumber: number }

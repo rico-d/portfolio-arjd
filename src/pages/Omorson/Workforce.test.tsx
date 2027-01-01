@@ -1,12 +1,14 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Omorson from './Omorson'
 import { MATERIALS_KEY, readMaterials } from '../../components/Omorson/materialRepository'
 import TimeCalendar from '../../components/Omorson/workforce/TimeCalendar'
-import { deleteEmployee, readWorkforce, recordTime, saveEmployee } from '../../components/Omorson/workforce/repository'
+import { deleteEmployee, readWorkforce, recordTime, saveEmployee, WORKFORCE_KEY } from '../../components/Omorson/workforce/repository'
 import { writeSession } from '../../components/Omorson/workforce/session'
+import { manilaDay } from '../../components/Omorson/workforce/time'
+import { ensureProjects, saveProject } from '../../components/Omorson/workforce/projectRepository'
 
 function renderOmorson(path: string) {
   return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/omorson/*" element={<Omorson />} /></Routes></MemoryRouter>)
@@ -110,9 +112,10 @@ describe('Omorson demo access', () => {
     renderOmorson('/omorson/employee')
     expect(screen.getByRole('heading', { name: 'Ari Avena' })).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Today’s records' })).getByText(/Time Out:/)).toBeTruthy()
-    const history = screen.getByRole('region', { name: 'Last four weeks' })
-    expect(within(history).getByRole('heading', { name: /Week 4/ })).toBeTruthy()
-    expect(within(history).getAllByText('Demo sample').length).toBeGreaterThan(0)
+    const history = screen.getByRole('region', { name: 'Time records calendar' })
+    const todayCell = history.querySelector<HTMLElement>('[data-today="true"]')!
+    expect(within(todayCell).getByText(/In: .* (AM|PM)/)).toBeTruthy()
+    expect(within(todayCell).getByText(/Out: .* (AM|PM)/)).toBeTruthy()
   })
 
   it('shows a session storage failure rather than logging in', async () => {
@@ -125,6 +128,59 @@ describe('Omorson demo access', () => {
 })
 
 describe('Omorson roster', () => {
+  it('lets admins create and assign projects and shows employee-specific offsite dates', async () => {
+    const user = userEvent.setup()
+    const today = manilaDay(new Date())
+    writeSession({ role: 'admin' })
+    renderOmorson('/omorson/admin?view=projects')
+    expect(await screen.findByText('Azure Residences Maintenance')).toBeTruthy()
+    expect(screen.getByText('10 projects found')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Add project' }))
+    let dialog = screen.getByRole('dialog', { name: 'Add project' })
+    await user.type(within(dialog).getByLabelText('Project name'), 'Sample office upgrade')
+    fireEvent.change(within(dialog).getByLabelText('Start date'), { target: { value: today } })
+    fireEvent.change(within(dialog).getByLabelText('End date'), { target: { value: today } })
+    await user.selectOptions(within(dialog).getByLabelText('Material'), readMaterials()[0].id)
+    await user.clear(within(dialog).getByLabelText('Quantity'))
+    await user.type(within(dialog).getByLabelText('Quantity'), '2.5')
+    await user.click(within(dialog).getByRole('button', { name: 'Add material' }))
+    await user.selectOptions(within(dialog).getByLabelText('Employee'), '3')
+    await user.click(within(dialog).getByRole('button', { name: 'Add employee' }))
+    fireEvent.change(within(dialog).getByLabelText('Offsite date for #3 Cai Avena'), { target: { value: today } })
+    await user.click(within(dialog).getByRole('button', { name: 'Mark offsite date' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save project' }))
+    const project = readWorkforce().projects!.find((item) => item.name === 'Sample office upgrade')!
+    expect(project.materials[0].quantity).toBe(2.5)
+    expect(project.assignments).toEqual([{ employeeNumber: 3, offsiteDates: [today] }])
+    expect(screen.getByRole('region', { name: 'Project details: Sample office upgrade' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Edit project and assignments' }))
+    dialog = screen.getByRole('dialog', { name: 'Edit project' })
+    fireEvent.change(within(dialog).getByLabelText('End date'), { target: { value: '2000-01-01' } })
+    await user.click(within(dialog).getByRole('button', { name: 'Save project' }))
+    expect(within(dialog).getByRole('alert').textContent).toContain('end date')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    cleanup()
+    writeSession({ role: 'employee', employeeNumber: 3 })
+    renderOmorson('/omorson/employee')
+    const currentProjects = screen.getByRole('region', { name: 'My current projects' })
+    const projectRow = within(currentProjects).getByText('Sample office upgrade').closest('li')!
+    expect(within(projectRow).getByText('Not needed on site today.')).toBeTruthy()
+    saveProject({ ...project, assignments: [{ employeeNumber: 3, offsiteDates: [] }] }, project)
+    fireEvent(window, new StorageEvent('storage', { key: WORKFORCE_KEY }))
+    expect(within(currentProjects).getByText('Sample office upgrade').closest('li')?.textContent).toContain('No off-site exception marked for today.')
+    cleanup()
+    writeSession({ role: 'admin' })
+    renderOmorson('/omorson/admin?view=projects')
+    await user.type(screen.getByLabelText('Search projects'), 'Sample office upgrade')
+    await user.click(screen.getByRole('button', { name: 'Manage project Sample office upgrade' }))
+    await user.click(screen.getByRole('button', { name: 'Delete project' }))
+    const confirmation = screen.getByRole('dialog', { name: 'Delete project?' })
+    await user.click(within(confirmation).getByRole('button', { name: 'Delete project' }))
+    expect(readWorkforce().projects?.some((item) => item.name === 'Sample office upgrade')).toBe(false)
+  })
+
   it('reflects an admin name edit on employee login', async () => {
     const user = userEvent.setup()
     writeSession({ role: 'admin' })
@@ -146,6 +202,19 @@ describe('Omorson roster', () => {
   })
 
   describe('Omorson materials administration', () => {
+    it('explains why a project-assigned material cannot be deleted', async () => {
+      const user = userEvent.setup()
+      ensureProjects()
+      writeSession({ role: 'admin' })
+      renderOmorson('/omorson/admin?view=materials')
+      const material = readMaterials()[0]
+      await user.click(screen.getByRole('button', { name: `Delete material ${material.description}` }))
+      const dialog = screen.getByRole('dialog', { name: 'Delete material?' })
+      await user.click(within(dialog).getByRole('button', { name: 'Delete material' }))
+      expect(within(dialog).getByRole('alert').textContent).toContain('assigned to a project')
+      expect(readMaterials().some((item) => item.id === material.id)).toBe(true)
+    })
+
     it('adds and edits materials that appear in the public catalogue', async () => {
       const user = userEvent.setup()
       writeSession({ role: 'admin' })
@@ -285,6 +354,82 @@ describe('Omorson roster', () => {
     expect(calendar.querySelectorAll('tbody tr')).toHaveLength(4)
     expect(calendar.querySelector('time[datetime="2026-12-06"]')?.closest('td')?.cellIndex).toBe(0)
     expect(calendar.querySelector('time[datetime="2027-01-02"]')?.closest('td')?.cellIndex).toBe(6)
+  })
+
+  it('navigates employee projects and time records by month within the scheduling range', async () => {
+    const user = userEvent.setup()
+    const employee = readWorkforce().employees[0]
+    render(<TimeCalendar employee={employee} asOf="2027-01-31" mode="employee" entries={[
+      { id: 'record', employeeNumber: employee.number, timeIn: '2027-01-30T01:00:00Z', timeOut: '2027-01-30T09:00:00Z' },
+      { id: 'someone-else', employeeNumber: 2, timeIn: '2027-01-30T02:00:00Z' },
+    ]} projects={[
+      { id: 'a', name: 'Assigned site', startDate: '2027-02-01', endDate: '2027-02-03', materials: [], assignments: [{ employeeNumber: employee.number, offsiteDates: ['2027-02-02'] }] },
+      { id: 'b', name: 'Other site', startDate: '2027-02-01', endDate: '2027-02-03', materials: [], assignments: [{ employeeNumber: 2, offsiteDates: [] }] },
+    ]} />)
+    const calendar = screen.getByRole('region', { name: 'Time records calendar' })
+    const previous = screen.getByRole('button', { name: 'Previous month' })
+    const next = screen.getByRole('button', { name: 'Next month' })
+    expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy()
+    expect(previous.hasAttribute('disabled')).toBe(true)
+    expect(calendar.querySelector('time[datetime="2027-01-04"]')).toBeTruthy()
+    const cell = (date: string) => calendar.querySelector(`time[datetime="${date}"]`)!.closest('td')!
+    expect(cell('2027-01-03').className).toContain('is-outside-range')
+    expect(within(cell('2027-01-30')).getByText('In: 09:00:00 AM')).toBeTruthy()
+    await user.click(next)
+    expect(screen.getByRole('heading', { name: 'February 2027' })).toBeTruthy()
+    expect(calendar.querySelector('time[datetime="2027-01-30"]')).toBeNull()
+    expect(within(cell('2027-02-01')).getByText('Assigned site')).toBeTruthy()
+    expect(within(cell('2027-02-02')).getByText('Not needed on site')).toBeTruthy()
+    expect(within(cell('2027-02-03')).getByText('Assigned site')).toBeTruthy()
+    expect(within(cell('2027-02-04')).queryByText('Assigned site')).toBeNull()
+    expect(within(calendar).queryByText('Other site')).toBeNull()
+    for (let index = 0; index < 5; index++) await user.click(next)
+    expect(screen.getByRole('heading', { name: 'July 2027' })).toBeTruthy()
+    expect(calendar.querySelector('time[datetime="2027-07-31"]')).toBeTruthy()
+    expect(next.hasAttribute('disabled')).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Today' }))
+    expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy()
+  })
+
+  it('navigates across years and marks dates outside the exact range', async () => {
+    const user = userEvent.setup()
+    const employee = readWorkforce().employees[0]
+    render(<TimeCalendar employee={employee} asOf="2027-01-01" mode="employee" entries={[
+      { id: 'outside', employeeNumber: employee.number, timeIn: '2027-07-02T01:00:00Z' },
+    ]} projects={[
+      { id: 'a', name: 'Long project', startDate: '2026-01-01', endDate: '2028-01-01', materials: [], assignments: [{ employeeNumber: employee.number, offsiteDates: [] }] },
+    ]} />)
+    const calendar = screen.getByRole('region', { name: 'Time records calendar' })
+    const previous = screen.getByRole('button', { name: 'Previous month' })
+    const next = screen.getByRole('button', { name: 'Next month' })
+    const cell = (date: string) => calendar.querySelector(`time[datetime="${date}"]`)!.closest('td')!
+    await user.click(previous)
+    expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy()
+    expect(previous.hasAttribute('disabled')).toBe(true)
+    expect(cell('2026-12-04').className).toContain('is-outside-range')
+    expect(within(cell('2026-12-04')).queryByText('Long project')).toBeNull()
+    expect(within(cell('2026-12-05')).getByText('Long project')).toBeTruthy()
+    for (let index = 0; index < 7; index++) await user.click(next)
+    expect(screen.getByRole('heading', { name: 'July 2027' })).toBeTruthy()
+    expect(next.hasAttribute('disabled')).toBe(true)
+    expect(within(cell('2027-07-01')).getByText('Long project')).toBeTruthy()
+    expect(cell('2027-07-02').className).toContain('is-outside-range')
+    expect(within(cell('2027-07-02')).queryByText('Long project')).toBeNull()
+    expect(within(cell('2027-07-02')).queryByText(/In:/)).toBeNull()
+    await user.click(screen.getByText('Other dates (1)'))
+    expect(screen.getByText(/July 2, 2027/)).toBeTruthy()
+  })
+
+  it('keeps the selected month when records update', async () => {
+    const user = userEvent.setup()
+    const employee = readWorkforce().employees[0]
+    const { rerender } = render(<TimeCalendar employee={employee} asOf="2027-01-31" mode="employee" entries={[]} projects={[]} />)
+    await user.click(screen.getByRole('button', { name: 'Next month' }))
+    rerender(<TimeCalendar employee={employee} asOf="2027-01-31" mode="employee" entries={[
+      { id: 'record', employeeNumber: employee.number, timeIn: '2027-02-02T01:00:00Z' },
+    ]} projects={[]} />)
+    expect(screen.getByRole('heading', { name: 'February 2027' })).toBeTruthy()
+    expect(screen.getByText('In: 09:00:00 AM')).toBeTruthy()
   })
 
   it('switches admin views and paginates and searches each list', async () => {

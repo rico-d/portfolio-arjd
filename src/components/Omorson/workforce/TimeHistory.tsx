@@ -1,5 +1,4 @@
-import { useMemo } from 'react'
-import { formatManilaClock, formatManilaDate, lastFourWeeks, manilaDay } from './time'
+import { formatManilaClock, formatManilaDate, manilaDay } from './time'
 import type { TimeEntry } from './types'
 
 export function HistoryEntries({ entries }: { entries: TimeEntry[] }) {
@@ -16,28 +15,5 @@ export function HistoryEntries({ entries }: { entries: TimeEntry[] }) {
         </li>
       ))}
     </ul>
-  )
-}
-
-export default function TimeHistory({ entries, employeeNumber, asOf }: {
-  entries: TimeEntry[]
-  employeeNumber: number
-  asOf: string
-}) {
-  const weeks = useMemo(() => {
-    const employeeEntries = entries.filter((entry) => entry.employeeNumber === employeeNumber)
-    return lastFourWeeks(employeeEntries, new Date(`${asOf}T12:00:00+08:00`))
-  }, [entries, employeeNumber, asOf])
-
-  return (
-    <div className="omorson__history">
-      <p>Last four weeks, including today. Times are Philippine time; demo samples are labelled.</p>
-      {weeks.map((week, index) => (
-        <section key={week.start.toISOString()} className="omorson__historyWeek">
-          <h3>Week {index + 1} <span>{formatManilaDate(week.start)} – {formatManilaDate(week.end)}</span></h3>
-          <HistoryEntries entries={week.entries} />
-        </section>
-      ))}
-    </div>
   )
 }

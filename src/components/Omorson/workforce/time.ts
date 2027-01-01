@@ -29,6 +29,14 @@ export function manilaDayOffset(date: Date, daysAgo: number): Date {
   return new Date(midnight - daysAgo * 86_400_000)
 }
 
+export function manilaMonthsAhead(date: Date, months: number): string {
+  const [year, month, day] = manilaDay(date).split('-').map(Number)
+  const target = new Date(Date.UTC(year, month - 1 + months, 1, 12))
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate()
+  target.setUTCDate(Math.min(day, lastDay))
+  return target.toISOString().slice(0, 10)
+}
+
 export function lastFourWeeks(entries: TimeEntry[], now: Date) {
   return Array.from({ length: 4 }, (_, index) => {
     const end = manilaDayOffset(now, index * 7)
