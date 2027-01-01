@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1080" viewBox="0 0 1440 1080">
+  <defs>
+    <clipPath id="omorson-logo-circle">
+      <circle cx="96" cy="74" r="42"/>
+    </clipPath>
+  </defs>
+  <rect width="1440" height="1080" fill="#EEF0EF"/>
+  <rect width="1440" height="118" fill="#EEF0EF"/>
+  <circle cx="96" cy="74" r="42" fill="#EEF0EF"/>
+  <image href="/omorson/omorson-logo.jpeg" x="54" y="32" width="84" height="84" preserveAspectRatio="xMidYMid slice" clip-path="url(#omorson-logo-circle)"/>
+  <text x="320" y="82" fill="#24282A" font-family="Arial, sans-serif" font-size="34" font-weight="700">Omorson</text>
+  <text x="320" y="112" fill="#4C5356" font-family="Arial, sans-serif" font-size="18">Industrial Corporation</text>
+  <text x="900" y="82" fill="#24282A" font-family="Arial, sans-serif" font-size="18">About  Services  Projects  Careers  Contact</text>
+  <line x1="70" y1="118" x2="1370" y2="118" stroke="#AEB5B1" stroke-width="3"/>
+  <text x="70" y="210" fill="#1E7A1E" font-family="Arial, sans-serif" font-size="16" font-weight="700">ENGINEERING • PROCUREMENT • CONSTRUCTION</text>
+  <text x="70" y="330" fill="#24282A" font-family="Arial, sans-serif" font-size="82" font-weight="700">Industrial facilities,</text>
+  <text x="70" y="420" fill="#24282A" font-family="Arial, sans-serif" font-size="82" font-weight="700">from first study to handover</text>
+  <rect x="70" y="510" width="1300" height="390" fill="#DDE0DE" stroke="#AEB5B1" stroke-width="3"/>
+  <circle cx="1240" cy="595" r="62" fill="#A9D98F" opacity=".55"/>
+  <path d="M70 820h1300" stroke="#AEB5B1" stroke-width="3"/>
+  <path d="M170 820V620h18v200M250 820V570h18v250M330 820V650h18v170M410 820V590h18v230" fill="#DDE0DE" stroke="#24282A" stroke-width="14"/>
+  <path d="M172 630h260v18H172zm78-60h250v18H250zm94 118h260v18H344zm64-138h268v18H408z" fill="none" stroke="#24282A" stroke-width="22"/>
+  <ellipse cx="700" cy="820" rx="82" ry="24" fill="#AEB5B1"/>
+  <path d="M618 820V660c0-44 36-80 82-80s82 36 82 80v160" fill="#EEF0EF" stroke="#24282A" stroke-width="14"/>
+  <ellipse cx="700" cy="660" rx="82" ry="24" fill="#C7CDC9" stroke="#24282A" stroke-width="14"/>
+  <rect x="870" y="650" width="150" height="170" rx="4" fill="#EEF0EF" stroke="#24282A" stroke-width="14"/>
+  <circle cx="945" cy="735" r="58" fill="#EEF0EF" stroke="#24282A" stroke-width="14"/>
+  <path d="M945 677v116M887 735h116" stroke="#AEB5B1" stroke-width="12"/>
+  <g fill="none" stroke="#24282A" stroke-width="10">
+    <path d="M1120 820V580"/>
+    <path d="M1120 580l-180 70"/>
+    <path d="M1120 580l180 70"/>
+  </g>
+  <rect x="1106" y="650" width="28" height="28" fill="#1E7A1E"/>
+  <path d="M1120 678v46" stroke="#24282A" stroke-width="6"/>
+  <rect x="1100" y="720" width="40" height="40" fill="#24282A"/>
+  <text x="95" y="870" fill="#4C5356" font-family="Arial, sans-serif" font-size="18">Pipe racks</text>
+  <text x="650" y="870" fill="#4C5356" font-family="Arial, sans-serif" font-size="18">Process vessel</text>
+  <text x="890" y="870" fill="#4C5356" font-family="Arial, sans-serif" font-size="18">Control unit</text>
+</svg>

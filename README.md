@@ -231,6 +231,20 @@ The hotel now includes a seven-phase portfolio implementation: public pages, moc
 pricing, browser booking lifecycle, role-switchable admin demo, Express/PostgreSQL API modes,
 mock/PayMongo payment boundaries and handover documentation. Open `/ricos-hotel/admin` for the
 demo administration portal. Real bookings and payments are not enabled by default.
+The hotel, pool and room images are user-provided AI-generated concepts, not photographs of a real
+property; dining and event visuals remain illustrations.
+
+### 9. Omorson Industrial Corporation
+
+![Omorson Industrial Corporation at 1440×1080](public/screenshots/omorson-1440x1080.png)
+
+A fictional Philippine engineering, procurement and construction company website concept.
+Explore the interactive project lifecycle, services, fictional projects and openings, safety
+commitments, and a searchable sample materials catalogue. Material examples are adapted from a
+2014–2015 list and are not current quotations or availability. This is a frontend-only demo;
+the company and projects are fictional.
+
+Open locally: `/omorson`
 
 ## Technology Stack
 

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600" role="img" aria-labelledby="title description">
+  <title id="title">Industrial pipeworks and construction sample</title>
+  <desc id="description">Original illustration of pipe racks, a process unit, vessels and a construction crane.</desc>
+  <rect width="900" height="600" fill="#EEF0EF"/>
+  <circle cx="740" cy="120" r="62" fill="#A9D98F" opacity=".55"/>
+  <path d="M0 470L900 470" fill="none" stroke="#AEB5B1" stroke-width="3"/>
+  <path d="M82 470V240h18v230M160 470V170h18v300M238 470V288h18v182M316 470V210h18v260M394 470V150h18v320" fill="#DDE0DE" stroke="#24282A" stroke-width="14"/>
+  <path d="M84 250h260v18H84zm78-80h250v18H162zm94 118h260v18H256zm64-138h268v18H320z" fill="none" stroke="#24282A" stroke-width="22"/>
+  <ellipse cx="520" cy="470" rx="82" ry="24" fill="#AEB5B1"/>
+  <path d="M438 470V310c0-44 36-80 82-80s82 36 82 80v160" fill="#DDE0DE" stroke="#24282A" stroke-width="14"/>
+  <ellipse cx="520" cy="310" rx="82" ry="24" fill="#C7CDC9" stroke="#24282A" stroke-width="14"/>
+  <rect x="650" y="285" width="150" height="185" rx="4" fill="#DDE0DE" stroke="#24282A" stroke-width="14"/>
+  <circle cx="725" cy="378" r="58" fill="#EEF0EF" stroke="#24282A" stroke-width="14"/>
+  <path d="M725 320v116M667 378h116" stroke="#AEB5B1" stroke-width="12"/>
+  <path d="M0 470h900v130H0z" fill="#D8DCDA"/>
+  <path d="M90 470v82m180-82v82m180-82v82m180-82v82m180-82v82" stroke="#AEB5B1" stroke-width="3"/>
+  <g fill="none" stroke="#24282A" stroke-width="10">
+    <path d="M0 0h0"/>
+    <path d="M620 470V80"/>
+    <path d="M620 80l-180 70"/>
+    <path d="M620 80l180 70"/>
+  </g>
+  <path d="M800 150h-360" stroke="#24282A" stroke-width="8"/>
+  <rect x="786" y="150" width="28" height="28" fill="#1E7A1E"/>
+  <path d="M800 178v46" stroke="#24282A" stroke-width="6"/>
+  <g fill="#24282A">
+    <rect x="780" y="220" width="40" height="40"/>
+    <rect x="782" y="260" width="36" height="18"/>
+  </g>
+  <g fill="#24282A" font-family="Arial, sans-serif" font-size="18">
+    <text x="66" y="514">Pipe rack</text>
+    <text x="465" y="514">Process vessel</text>
+    <text x="650" y="514">Control unit</text>
+  </g>
+</svg>

@@ -11,6 +11,7 @@ import HousingAdmin from './pages/HousingAdmin/HousingAdmin'
 
 const MathTutor = lazy(() => import('./pages/MathTutor/MathTutor'))
 const RicosHotel = lazy(() => import('./pages/RicosHotel/RicosHotel'))
+const Omorson = lazy(() => import('./pages/Omorson/Omorson'))
 
 function App() {
   return (
@@ -36,6 +37,14 @@ function App() {
           element={
             <Suspense fallback={<div className="math-tutor-loading">Loading Math Tutor demo...</div>}>
               <MathTutor />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/omorson"
+          element={
+            <Suspense fallback={<div className="omorson-loading" role="status">Loading Omorson sample...</div>}>
+              <Omorson />
             </Suspense>
           }
         />

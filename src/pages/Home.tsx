@@ -117,6 +117,15 @@ const portfolioSamples: PortfolioSample[] = [
     buttonLabel: "Open Rico's Hotel",
     image: '/screenshots/ricos-hotel-1440x1080.png',
   },
+  {
+    id: 'omorson',
+    title: 'Omorson Industrial Corporation',
+    description: 'Corporate website concept for an EPC company',
+    tags: ['React', 'TypeScript', 'Accessible UI', 'SCSS'],
+    route: '/omorson',
+    buttonLabel: 'Open Omorson',
+    image: '/screenshots/omorson-1440x1080.png',
+  },
 ]
 
 const navigationSections = [

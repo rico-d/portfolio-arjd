@@ -26,6 +26,7 @@ export interface HotelConfig {
 export type HotelImageKey =
   | 'hero'
   | 'facade'
+  | 'lobby'
   | 'deluxe'
   | 'family'
   | 'suite'

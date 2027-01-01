@@ -51,6 +51,7 @@ describe('Home portfolio navigation and sections', () => {
       'Housing Admin Dashboard',
       'Math Tutor',
       "Rico's Hotel",
+      'Omorson Industrial Corporation',
     ])
   })
 
@@ -63,11 +64,15 @@ describe('Home portfolio navigation and sections', () => {
 
     const portfolio = screen.getByRole('region', { name: 'Portfolio Samples' })
     const cards = within(portfolio).getAllByRole('article')
-    expect(cards).toHaveLength(8)
+    expect(cards).toHaveLength(9)
     for (const card of cards) {
       expect(within(card).getByRole('img', { name: /screenshot$/ })).toBeTruthy()
       expect(within(card).getByRole('button', { name: /^Open/ })).toBeTruthy()
     }
+    expect(within(portfolio).getByRole('img', { name: "Rico's Hotel screenshot" }).getAttribute('src'))
+      .toBe('/screenshots/ricos-hotel-1440x1080.png')
+    expect(within(portfolio).getByRole('img', { name: 'Omorson Industrial Corporation screenshot' }).getAttribute('src'))
+      .toBe('/screenshots/omorson-1440x1080.png')
     expect(screen.queryByRole('region', { name: 'Project Gallery' })).toBeNull()
   })
 
@@ -97,6 +102,20 @@ describe('Home portfolio navigation and sections', () => {
     await user.click(screen.getByRole('button', { name: "Open Rico's Hotel" }))
 
     expect(screen.getByTestId('current-location').textContent).toBe('/ricos-hotel')
+  })
+
+  it('navigates to the Omorson sample', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Home />
+        <CurrentLocation />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Open Omorson' }))
+
+    expect(screen.getByTestId('current-location').textContent).toBe('/omorson')
   })
 
   it('starts About Me and Bio / CV collapsed', async () => {

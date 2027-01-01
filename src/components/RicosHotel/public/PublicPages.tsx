@@ -24,6 +24,7 @@ export default function PublicPages({ page }: PublicPageProps) {
           sections: [],
           image: 'hero',
         }} />
+        <p className="hotel-image-note">Room images are AI-generated concepts; layouts and furnishings are illustrative.</p>
         <RoomSearch />
       </>
     )
@@ -80,7 +81,7 @@ export default function PublicPages({ page }: PublicPageProps) {
       <PageHero content={content} />
       {page === 'gallery' && (
         <section className="hotel-gallery" aria-label="Hotel gallery">
-          {(['facade', 'deluxe', 'family', 'suite', 'dining', 'events', 'pool', 'hero'] as const).map((key) => {
+          {(['facade', 'lobby', 'pool', 'hero', 'deluxe', 'family', 'suite', 'dining', 'events'] as const).map((key) => {
             const galleryImage = HOTEL_CONFIG.images[key]
             return (
               <figure key={key}>
@@ -91,6 +92,7 @@ export default function PublicPages({ page }: PublicPageProps) {
                   height={galleryImage.height}
                   loading="lazy"
                 />
+                <figcaption>{key === 'dining' || key === 'events' ? 'Illustration' : 'AI-generated concept'}</figcaption>
               </figure>
             )
           })}
